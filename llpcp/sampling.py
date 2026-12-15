@@ -18,14 +18,20 @@ from scipy.stats import norm
 from .methods import BagLayout
 from .worst_case import sets_to_masks, worst_best_counts
 
+T_MIN, T_MAX = 0.05, 20.0
+
 
 def cs_params(A, B, n, c=1.0):
-    """Per-label parameters (g0, p0, t) of the CS certificate, fitted on a training fold."""
+    """Per-label parameters (g0, p0, t) of the CS certificate, fitted on a training fold.
+
+    t is clipped to [T_MIN, T_MAX] so that degenerate folds (e.g. all-zero A) give finite parameters.
+    """
     g0 = A.mean(0) / n
     p0 = B.mean(0) / n
     vg = np.maximum((A * (A - 1)).mean(0) / (n * (n - 1)) - g0 ** 2, 0)
     vp = np.maximum((B * (B - 1)).mean(0) / (n * (n - 1)) - p0 ** 2, 0)
     t = np.sqrt((vp + c * p0 * (1 - p0) / n + 1e-9) / (vg + c * g0 * (1 - g0) / n + 1e-9))
+    t = np.clip(t, T_MIN, T_MAX)
     return g0, p0, t
 
 
@@ -60,9 +66,11 @@ def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True):
 
     S : (N, K) scores 1 - p of the calibration instances; bag : (N,) bag ids in 0..m-1;
     counts : (m, K) label counts; n : bag size; f1, f2 : boolean masks over the m bags.
-    Returns Wc, Hc with shape (len(grid), m). Hc is None when need_hall is False.
-    Hall values are computed at grid indices 0, hall_every, ... and the last index, and
-    forward-filled (coverage is monotone in lam, so this is a valid lower value).
+    Returns Wc, Wtr, Hc with shape (len(grid), m). Wc is the cross-fitted CS certificate (bags of
+    one fold evaluated with parameters fitted on the other fold); Wtr is the in-fold CS certificate
+    (bags of each fold evaluated with parameters fitted on that same fold). Hc is None when
+    need_hall is False. Hall values are computed at grid indices 0, hall_every, ... and the last
+    index, and forward-filled (coverage is monotone in lam, so this is a valid lower value).
     """
     S = np.asarray(S, dtype=float)
     bag = np.asarray(bag, dtype=np.int64)
@@ -71,16 +79,17 @@ def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True):
     L = len(grid)
 
     Wc = np.zeros((L, m))
+    Wtr = np.zeros((L, m))
     for i, lam in enumerate(grid):
         A = np.zeros((m, K), dtype=np.int64)
         np.add.at(A, bag, (S <= lam).astype(np.int64))
-        W = np.zeros(m)
-        for tr, ev in ((f1, f2), (f2, f1)):
-            W[ev] = cs_cert(A[ev], counts[ev], n, *cs_params(A[tr], counts[tr], n))
-        Wc[i] = W
+        params = [cs_params(A[tr], counts[tr], n) for tr in (f1, f2)]
+        for k, (tr, ev) in enumerate(((f1, f2), (f2, f1))):
+            Wc[i, ev] = cs_cert(A[ev], counts[ev], n, *params[k])
+            Wtr[i, tr] = cs_cert(A[tr], counts[tr], n, *params[k])
 
     if not need_hall:
-        return Wc, None
+        return Wc, Wtr, None
 
     comp = np.arange(0, L, hall_every)
     if comp[-1] != L - 1:
@@ -92,21 +101,25 @@ def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True):
         masks = sets_to_masks(S <= grid[i])
         Hcomp[j] = worst_best_counts(layout.pad(masks), counts, sizes, K)[0] / n
     pos = np.searchsorted(comp, np.arange(L), side="right") - 1
-    return Wc, Hcomp[pos]
+    return Wc, Wtr, Hcomp[pos]
 
 
-def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True):
+def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None):
     """Index of the chosen threshold on the grid (L-1 if no threshold meets the target).
 
     Wc, Hc : (L, mc) certificates of the mc calibration bags on the ascending grid; Hc may be None
-    when use_hall is False. For each evaluation fold the certificate (CS or Hall, at any index up
-    to i) with the best training-fold score is used at grid index i; the lower bound
-    mean - z * std / sqrt(mc) is then walked down from the largest threshold.
+    when use_hall is False. Wtr : optional (L, mc) in-fold CS certificates; when given, the
+    training-fold score of the CS certificate is computed from Wtr (so that it does not depend on
+    the evaluation fold), otherwise from Wc. Values used on the evaluation fold always come from
+    Wc / Hc. For each evaluation fold the certificate (CS or Hall, at any index up to i) with the
+    best training-fold score is used at grid index i; the lower bound mean - z * std / sqrt(mc) is
+    then walked down from the largest threshold.
     """
     L, mc = Wc.shape
     V = np.zeros((L, mc))
+    W_sc = Wc if Wtr is None else Wtr
     for tr, te in ((f1, f2), (f2, f1)):
-        sc_w = Wc[:, tr].mean(1) - Wc[:, tr].std(1) / math.sqrt(tr.sum()) if use_cs else np.full(L, -np.inf)
+        sc_w = W_sc[:, tr].mean(1) - W_sc[:, tr].std(1) / math.sqrt(tr.sum()) if use_cs else np.full(L, -np.inf)
         sc_h = Hc[:, tr].mean(1) if use_hall else np.full(L, -np.inf)
         best, src = -np.inf, (Wc, 0)
         for i in range(L):
@@ -116,7 +129,9 @@ def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True):
                 best, src = sc_h[i], (Hc, i)
             V[i, te] = src[0][src[1]][te]
 
-    lcb = V.mean(1) - z * V.std(1, ddof=1) / math.sqrt(mc)
+    # standard error of the cross-fitted mean: fold-wise variances (fold means may differ)
+    var = sum(te.sum() * V[:, te].var(1, ddof=1) for te in (f1, f2)) / mc ** 2
+    lcb = V.mean(1) - z * np.sqrt(var)
     i = L - 1
     while i > 0 and lcb[i - 1] >= 1 - alpha:
         i -= 1
@@ -136,47 +151,58 @@ def sm_crc(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=
     """CS certificate, no confidence slack (z = 0)."""
     S, bag, counts, n, f1, f2 = _setup(probs_cal, bag_index, counts, seed)
     grid = threshold_grid(S)
-    Wc, _ = certificates(S, bag, counts, n, grid, f1, f2, need_hall=False)
-    return float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False)])
+    Wc, Wtr, _ = certificates(S, bag, counts, n, grid, f1, f2, need_hall=False)
+    return float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False, Wtr=Wtr)])
 
 
 def sm_ucb(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=0):
     """CS certificate with a one-sided normal confidence slack at level delta."""
     S, bag, counts, n, f1, f2 = _setup(probs_cal, bag_index, counts, seed)
     grid = threshold_grid(S)
-    Wc, _ = certificates(S, bag, counts, n, grid, f1, f2, need_hall=False)
+    Wc, Wtr, _ = certificates(S, bag, counts, n, grid, f1, f2, need_hall=False)
     z = norm.ppf(1.0 - delta)
-    return float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False)])
+    return float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)])
+
+
+def _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, z):
+    """Smaller of the thresholds certified by the CS certificate and by the Hall certificate at slack z."""
+    i_cs = select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)
+    i_wc = select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False)
+    return float(grid[min(i_cs, i_wc)])
 
 
 def ad_crc(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=0):
-    """Best of CS and Hall certificates, no confidence slack (z = 0)."""
+    """Smaller threshold of the CS-only and Hall-only selections, no confidence slack (z = 0)."""
     S, bag, counts, n, f1, f2 = _setup(probs_cal, bag_index, counts, seed)
     grid = threshold_grid(S)
-    Wc, Hc = certificates(S, bag, counts, n, grid, f1, f2)
-    return float(grid[select_index(Wc, Hc, f1, f2, alpha, 0.0)])
+    Wc, Wtr, Hc = certificates(S, bag, counts, n, grid, f1, f2)
+    return _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, 0.0)
 
 
 def ad_ucb(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=0):
-    """Best of CS and Hall certificates with a one-sided normal confidence slack at level delta."""
+    """Smaller threshold of the CS-only and Hall-only selections, each at level delta / 2."""
     S, bag, counts, n, f1, f2 = _setup(probs_cal, bag_index, counts, seed)
     grid = threshold_grid(S)
-    Wc, Hc = certificates(S, bag, counts, n, grid, f1, f2)
-    z = norm.ppf(1.0 - delta)
-    return float(grid[select_index(Wc, Hc, f1, f2, alpha, z)])
+    Wc, Wtr, Hc = certificates(S, bag, counts, n, grid, f1, f2)
+    return _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, norm.ppf(1.0 - delta / 2))
 
 
 def sampling_all(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0):
-    """sm_crc, sm_ucb, ad_crc and ad_ucb computed from one set of certificates."""
+    """sm_crc, sm_ucb, ad_crc, ad_ucb, wc_crc and wc_ucb computed from one set of certificates.
+
+    wc_* use the worst-case (Hall) certificate alone through the same selection procedure.
+    """
     S, bag, counts, n, f1, f2 = _setup(P_cal, bag_cal, counts_cal, seed)
     grid = threshold_grid(S)
-    Wc, Hc = certificates(S, bag, counts, n, grid, f1, f2)
+    Wc, Wtr, Hc = certificates(S, bag, counts, n, grid, f1, f2)
     z = norm.ppf(1.0 - delta)
     return {
-        "sm_crc": float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False)]),
-        "sm_ucb": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False)]),
-        "ad_crc": float(grid[select_index(Wc, Hc, f1, f2, alpha, 0.0)]),
-        "ad_ucb": float(grid[select_index(Wc, Hc, f1, f2, alpha, z)]),
+        "sm_crc": float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False, Wtr=Wtr)]),
+        "sm_ucb": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)]),
+        "ad_crc": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, 0.0),
+        "ad_ucb": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, norm.ppf(1.0 - delta / 2)),
+        "wc_crc": float(grid[select_index(Wc, Hc, f1, f2, alpha, 0.0, use_cs=False, use_hall=True)]),
+        "wc_ucb": float(grid[select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False, use_hall=True)]),
     }
 
 

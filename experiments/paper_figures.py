@@ -278,19 +278,20 @@ def extra_main():
 
 
 SAMP_NAME = {"oracle": "Oracle", "lab_crc": "Labeled (mean)", "lab_ucb": "Labeled", "sm_crc": "SC-CP (mean)",
-             "sm_ucb": "SC-CP", "ad_crc": "AC-CP (mean)", "ad_ucb": "AC-CP", "pi_crc": "PI-CRC",
-             "pi_ucb": "PI-UCB", "mixreg": "Mix.-reg.", "pseudo": "Pseudo", "soft": "Soft"}
+             "sm_ucb": "SC-CP", "ad_crc": "AC-CP (mean)", "ad_ucb": "AC-CP", "wc_crc": "WC-CP (mean)",
+             "wc_ucb": "WC-CP", "pi_crc": "PI-CRC", "pi_ucb": "PI-UCB", "mixreg": "Mix.-reg.",
+             "pseudo": "Pseudo", "soft": "Soft"}
 SAMP_COL = {"oracle": "#000000", "lab_ucb": "#888888", "mixreg": "#009E73", "pi_crc": "#D55E00",
-            "pi_ucb": "#E69F00", "sm_ucb": "#0072B2", "ad_ucb": "#CC79A7"}
+            "pi_ucb": "#E69F00", "sm_ucb": "#0072B2", "ad_ucb": "#CC79A7", "wc_ucb": "#E69F00"}
 SAMP_REGS = ["random", "group", "cluster", "predclass"]
-TAB_METHODS = ["oracle", "lab_ucb", "mixreg", "pi_crc", "sm_ucb", "ad_ucb"]
-TAB_BOLD = ["mixreg", "pi_crc", "sm_ucb", "ad_ucb"]
-VIOL_METHODS = ["lab_ucb", "sm_ucb", "ad_ucb", "pi_ucb", "lab_crc", "ad_crc", "pi_crc", "mixreg", "pseudo"]
-MSWEEP_LINES = ["lab_ucb", "sm_ucb", "ad_ucb", "pi_ucb", "mixreg"]
-NSWEEP_LINES = ["oracle", "lab_ucb", "mixreg", "pi_crc", "sm_ucb", "ad_ucb"]
+TAB_METHODS = ["oracle", "lab_ucb", "mixreg", "wc_ucb", "sm_ucb", "ad_ucb"]
+TAB_BOLD = ["mixreg", "wc_ucb", "sm_ucb", "ad_ucb"]
+VIOL_METHODS = ["lab_ucb", "wc_ucb", "sm_ucb", "ad_ucb", "pi_ucb", "mixreg", "pseudo"]
+VIOL_DS_METHODS = ["lab_ucb", "ad_ucb"]
+MSWEEP_LINES = ["lab_ucb", "sm_ucb", "ad_ucb", "wc_ucb", "mixreg"]
+NSWEEP_LINES = ["oracle", "lab_ucb", "mixreg", "wc_ucb", "sm_ucb", "ad_ucb"]
 MSWEEP_LS = {"fashion": "-", "covertype": ":"}
-THR = 0.895       # red threshold for mean coverage (table)
-TARGET = 0.9      # 1 - alpha
+TARGET = 0.9      # 1 - alpha; cells with mean coverage below TARGET are red
 
 
 def _read_partial(path):
@@ -332,7 +333,7 @@ def sampling_table(df, path):
                 row = g[(g.dataset == d) & (g.regime == r) & (g.method == m)]
                 if not row.empty:
                     vals[m] = (float(row["cov"].iloc[0]), float(row["size"].iloc[0]))
-            ok = [vals[m][1] for m in TAB_BOLD if m in vals and vals[m][0] >= THR]
+            ok = [vals[m][1] for m in TAB_BOLD if m in vals and vals[m][0] >= TARGET]
             best = min(ok) if ok else None
             cells = []
             for m in M:
@@ -341,10 +342,10 @@ def sampling_table(df, path):
                     continue
                 c, s = vals[m]
                 cs = f"{c:.3f}"
-                if c < THR:
+                if c < TARGET:
                     cs = r"\textcolor{red}{" + cs + "}"
                 ss = f"{s:.2f}"
-                if best is not None and m in TAB_BOLD and c >= THR and s == best:
+                if best is not None and m in TAB_BOLD and c >= TARGET and s == best:
                     ss = r"\textbf{" + ss + "}"
                 cells += [cs, ss]
             dn = (r"\multirow{4}{*}{" + DSN[d] + "}") if k == 0 else ""
@@ -368,6 +369,30 @@ def violation_table(df, path):
             rate = (sub.coverage < TARGET - 1e-9).mean()
             cells.append(str(int(np.floor(100 * rate + 0.5))) + r"\%")
         lines.append(REG[r] + " & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def violation_ds_table(df, path):
+    """Percent of runs with coverage < TARGET per dataset, regime and method (Labeled vs AC-CP)."""
+    df = df[df.n == 8]
+    ds = _ds_order(df)
+    M = VIOL_DS_METHODS
+    lines = [r"\begin{tabular}{l" + "r" * (len(SAMP_REGS) * len(M)) + "}", r"\toprule",
+             " & " + " & ".join(r"\multicolumn{%d}{c}{%s}" % (len(M), REG[r]) for r in SAMP_REGS) + r" \\",
+             "".join(r"\cmidrule(lr){%d-%d}" % (2 + len(M) * i, 1 + len(M) * (i + 1)) for i in range(len(SAMP_REGS))),
+             "Data & " + " & ".join(SAMP_NAME[m] for _ in SAMP_REGS for m in M) + r" \\", r"\midrule"]
+    for d in ds:
+        cells = []
+        for r in SAMP_REGS:
+            for m in M:
+                sub = df[(df.dataset == d) & (df.regime == r) & (df.method == m)]
+                if sub.empty:
+                    cells.append("--")
+                    continue
+                rate = (sub.coverage < TARGET - 1e-9).mean()
+                cells.append(str(int(np.floor(100 * rate + 0.5))) + r"\%")
+        lines.append(DSN[d] + " & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}"]
     open(path, "w").write("\n".join(lines) + "\n")
 
@@ -507,6 +532,7 @@ def sampling_main(argv=None):
     if e8 is not None:
         sampling_table(e8, os.path.join(tab_dir, "tab_sampling.tex"))
         violation_table(e8, os.path.join(tab_dir, "tab_sampling_viol.tex"))
+        violation_ds_table(e8, os.path.join(tab_dir, "tab_sampling_viol_ds.tex"))
         print_summary(e8, "E8 main")
         print("\n== violation rate (percent of runs with coverage < 0.9, pooled over datasets and reps)")
         viol = e8[e8.n == 8].assign(v=lambda x: (x.coverage < TARGET - 1e-9).astype(float))

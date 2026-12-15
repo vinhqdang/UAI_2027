@@ -1,32 +1,32 @@
 \begin{tabular}{llrrrrrrrrrrrr}
 \toprule
- & & \multicolumn{2}{c}{Oracle} & \multicolumn{2}{c}{Labeled} & \multicolumn{2}{c}{Mix.-reg.} & \multicolumn{2}{c}{PI-CRC} & \multicolumn{2}{c}{SC-CP} & \multicolumn{2}{c}{AC-CP} \\
+ & & \multicolumn{2}{c}{Oracle} & \multicolumn{2}{c}{Labeled} & \multicolumn{2}{c}{Mix.-reg.} & \multicolumn{2}{c}{WC-CP} & \multicolumn{2}{c}{SC-CP} & \multicolumn{2}{c}{AC-CP} \\
 \cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}\cmidrule(lr){11-12}\cmidrule(lr){13-14}
 Data & Bags & Cov. & Size & Cov. & Size & Cov. & Size & Cov. & Size & Cov. & Size & Cov. & Size \\
 \midrule
-\multirow{4}{*}{Satimage} & Random & 0.901 & 0.98 & 0.912 & 1.00 & 0.900 & \textbf{0.98} & 1.000 & 5.84 & 0.921 & 1.34 & 0.921 & 1.34 \\
- & Group sample & 0.902 & 0.98 & 0.915 & 1.01 & \textcolor{red}{0.808} & 0.84 & 0.992 & \textbf{1.88} & 0.989 & 5.18 & 0.995 & 2.10 \\
- & Cluster & 0.897 & 0.98 & 0.911 & 1.01 & \textcolor{red}{0.805} & 0.84 & 0.999 & \textbf{2.74} & 1.000 & 6.00 & 0.999 & 3.00 \\
- & Pred.-class & 0.897 & 0.98 & 0.912 & 1.01 & \textcolor{red}{0.787} & 0.82 & 0.914 & \textbf{1.03} & 1.000 & 6.00 & 0.947 & 1.17 \\
+\multirow{4}{*}{Satimage} & Random & 0.901 & 0.98 & 0.912 & 1.00 & 0.900 & \textbf{0.98} & 1.000 & 5.88 & 0.917 & 1.17 & 0.920 & 1.18 \\
+ & Group sample & 0.902 & 0.98 & 0.915 & 1.01 & \textcolor{red}{0.808} & 0.84 & 0.994 & \textbf{2.04} & 0.989 & 5.18 & 0.993 & 2.05 \\
+ & Cluster & \textcolor{red}{0.897} & 0.98 & 0.911 & 1.01 & \textcolor{red}{0.805} & 0.84 & 0.999 & \textbf{2.99} & 1.000 & 6.00 & 0.999 & 3.07 \\
+ & Pred.-class & \textcolor{red}{0.897} & 0.98 & 0.912 & 1.01 & \textcolor{red}{0.787} & 0.82 & 0.947 & \textbf{1.17} & 1.000 & 6.00 & 0.957 & 1.22 \\
 \midrule
-\multirow{4}{*}{Pendigits} & Random & 0.900 & 0.90 & 0.909 & 0.91 & 0.899 & \textbf{0.90} & 1.000 & 9.76 & 0.909 & 0.91 & 0.909 & 0.91 \\
- & Group sample & 0.901 & 0.90 & 0.910 & 0.91 & \textcolor{red}{0.871} & 0.87 & 0.994 & 1.23 & 0.924 & \textbf{0.93} & 0.924 & \textbf{0.93} \\
- & Cluster & 0.898 & 0.90 & 0.909 & 0.91 & \textcolor{red}{0.877} & 0.88 & 1.000 & 2.72 & 0.936 & \textbf{0.94} & 0.936 & \textbf{0.94} \\
- & Pred.-class & \textcolor{red}{0.893} & 0.89 & 0.911 & 0.91 & \textcolor{red}{0.876} & 0.88 & 0.897 & \textbf{0.90} & 0.964 & 0.97 & 0.916 & 0.92 \\
+\multirow{4}{*}{Pendigits} & Random & 0.900 & 0.90 & 0.909 & 0.91 & \textcolor{red}{0.899} & 0.90 & 1.000 & 9.81 & 0.909 & \textbf{0.91} & 0.911 & 0.91 \\
+ & Group sample & 0.901 & 0.90 & 0.910 & 0.91 & \textcolor{red}{0.871} & 0.87 & 0.999 & 1.44 & 0.924 & \textbf{0.93} & 0.926 & 0.93 \\
+ & Cluster & \textcolor{red}{0.898} & 0.90 & 0.909 & 0.91 & \textcolor{red}{0.877} & 0.88 & 1.000 & 3.39 & 0.936 & \textbf{0.94} & 0.938 & 0.94 \\
+ & Pred.-class & \textcolor{red}{0.893} & 0.89 & 0.911 & 0.91 & \textcolor{red}{0.876} & 0.88 & 0.916 & \textbf{0.92} & 0.965 & 0.97 & 0.917 & 0.92 \\
 \midrule
-\multirow{4}{*}{Covertype} & Random & 0.900 & 1.37 & 0.905 & 1.39 & 0.900 & \textbf{1.37} & 0.997 & 4.13 & 0.910 & 1.41 & 0.910 & 1.41 \\
- & Group sample & 0.900 & 1.37 & 0.905 & 1.39 & \textcolor{red}{0.731} & 0.93 & 0.987 & \textbf{2.21} & 1.000 & 6.99 & 0.988 & 2.26 \\
- & Cluster & 0.900 & 1.37 & 0.907 & 1.40 & \textcolor{red}{0.734} & 0.93 & 0.983 & \textbf{2.10} & 1.000 & 7.00 & 0.986 & 2.17 \\
- & Pred.-class & 0.900 & 1.37 & 0.906 & 1.39 & \textcolor{red}{0.607} & 0.72 & 0.976 & \textbf{1.96} & 1.000 & 7.00 & 0.979 & 2.02 \\
+\multirow{4}{*}{Covertype} & Random & \textcolor{red}{0.900} & 1.37 & 0.905 & 1.39 & 0.900 & \textbf{1.37} & 0.997 & 4.33 & 0.910 & 1.41 & 0.912 & 1.43 \\
+ & Group sample & \textcolor{red}{0.900} & 1.37 & 0.905 & 1.39 & \textcolor{red}{0.731} & 0.93 & 0.988 & \textbf{2.26} & 1.000 & 6.99 & 0.988 & 2.26 \\
+ & Cluster & \textcolor{red}{0.900} & 1.37 & 0.907 & 1.40 & \textcolor{red}{0.734} & 0.93 & 0.986 & \textbf{2.17} & 1.000 & 7.00 & 0.986 & 2.18 \\
+ & Pred.-class & 0.900 & 1.37 & 0.906 & 1.39 & \textcolor{red}{0.607} & 0.72 & 0.979 & \textbf{2.02} & 1.000 & 7.00 & 0.980 & 2.03 \\
 \midrule
-\multirow{4}{*}{Fashion-MNIST} & Random & 0.900 & 1.03 & 0.906 & 1.04 & 0.900 & \textbf{1.03} & 1.000 & 9.72 & 0.906 & 1.04 & 0.906 & 1.04 \\
- & Group sample & 0.900 & 1.03 & 0.906 & 1.05 & \textcolor{red}{0.822} & 0.88 & 0.999 & 3.66 & 0.915 & \textbf{1.07} & 0.915 & \textbf{1.07} \\
- & Cluster & 0.900 & 1.03 & 0.908 & 1.05 & \textcolor{red}{0.803} & 0.85 & 1.000 & \textbf{4.01} & 1.000 & 10.00 & 1.000 & 4.28 \\
- & Pred.-class & 0.901 & 1.03 & 0.908 & 1.05 & \textcolor{red}{0.770} & 0.80 & 0.964 & \textbf{1.33} & 1.000 & 10.00 & 0.977 & 1.47 \\
+\multirow{4}{*}{Fashion-MNIST} & Random & 0.900 & 1.03 & 0.906 & 1.04 & \textcolor{red}{0.900} & 1.03 & 1.000 & 9.81 & 0.906 & \textbf{1.04} & 0.908 & 1.05 \\
+ & Group sample & \textcolor{red}{0.900} & 1.03 & 0.906 & 1.05 & \textcolor{red}{0.822} & 0.88 & 0.999 & 3.77 & 0.915 & \textbf{1.07} & 0.916 & 1.08 \\
+ & Cluster & 0.900 & 1.03 & 0.908 & 1.05 & \textcolor{red}{0.803} & 0.85 & 1.000 & \textbf{4.27} & 1.000 & 10.00 & 1.000 & 4.35 \\
+ & Pred.-class & 0.901 & 1.03 & 0.908 & 1.05 & \textcolor{red}{0.770} & 0.80 & 0.977 & \textbf{1.47} & 1.000 & 10.00 & 0.978 & 1.50 \\
 \midrule
-\multirow{4}{*}{Synthetic} & Random & 0.901 & 0.90 & 0.907 & 0.91 & 0.901 & \textbf{0.90} & 1.000 & 4.84 & 0.907 & 0.91 & 0.907 & 0.91 \\
- & Group sample & 0.899 & 0.90 & 0.906 & 0.91 & \textcolor{red}{0.880} & 0.88 & 0.926 & 0.93 & 0.919 & \textbf{0.92} & 0.920 & 0.92 \\
- & Cluster & 0.900 & 0.90 & 0.908 & 0.91 & \textcolor{red}{0.876} & 0.88 & 1.000 & 1.59 & 0.929 & \textbf{0.93} & 0.929 & \textbf{0.93} \\
- & Pred.-class & 0.904 & 0.91 & 0.918 & 0.92 & \textcolor{red}{0.879} & 0.88 & 0.906 & \textbf{0.91} & 0.965 & 0.98 & 0.922 & 0.92 \\
+\multirow{4}{*}{Synthetic} & Random & 0.901 & 0.90 & 0.907 & 0.91 & 0.901 & \textbf{0.90} & 1.000 & 4.87 & 0.907 & 0.91 & 0.908 & 0.91 \\
+ & Group sample & \textcolor{red}{0.899} & 0.90 & 0.906 & 0.91 & \textcolor{red}{0.880} & 0.88 & 0.938 & 0.94 & 0.919 & \textbf{0.92} & 0.921 & 0.92 \\
+ & Cluster & 0.900 & 0.90 & 0.908 & 0.91 & \textcolor{red}{0.876} & 0.88 & 1.000 & 1.86 & 0.929 & \textbf{0.93} & 0.931 & 0.94 \\
+ & Pred.-class & 0.904 & 0.91 & 0.918 & 0.92 & \textcolor{red}{0.879} & 0.88 & 0.922 & \textbf{0.92} & 0.965 & 0.98 & 0.922 & \textbf{0.92} \\
 \bottomrule
 \end{tabular}

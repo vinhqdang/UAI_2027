@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from llpcp.bags import form_bags  # noqa: E402
 from llpcp.methods import BagLayout  # noqa: E402
-from llpcp.sampling import certificates, cs_cert, select_index, threshold_grid  # noqa: E402
+from llpcp.sampling import T_MAX, T_MIN, certificates, cs_cert, cs_params, select_index, threshold_grid  # noqa: E402
 from llpcp.worst_case import sets_to_masks, worst_best_counts  # noqa: E402
 
 
@@ -70,7 +70,7 @@ def test_hall_forward_fill_bounded_by_exact():
     grid = threshold_grid(S)
     f1 = np.arange(m) < m // 2
     f2 = ~f1
-    Wc, Hc = certificates(S, bag, counts, n, grid, f1, f2, hall_every=3)
+    Wc, Wtr, Hc = certificates(S, bag, counts, n, grid, f1, f2, hall_every=3)
 
     L = len(grid)
     layout = BagLayout(bag, m)
@@ -95,6 +95,45 @@ def test_select_index_extremes():
     ones = np.ones((L, m))
     assert select_index(ones, ones, f1, f2, 0.1, 1.2816) == 0
     assert select_index(ones, None, f1, f2, 0.1, 0.0, use_hall=False) == 0
+
+
+def test_cs_params_t_clipped_degenerate():
+    rng = np.random.default_rng(4)
+    n, m, K = 8, 12, 3
+    A = np.zeros((m, K), dtype=np.int64)
+    B = rng.integers(0, n + 1, size=(m, K))
+    _, _, t = cs_params(A, B, n)
+    assert np.all(t >= T_MIN) and np.all(t <= T_MAX), t
+    # constant B with varying A gives a vanishing t, which must be clipped from below
+    A2 = rng.integers(0, n + 1, size=(m, K))
+    B2 = np.zeros((m, K), dtype=np.int64)
+    _, _, t2 = cs_params(A2, B2, n)
+    assert np.all(t2 >= T_MIN) and np.all(t2 <= T_MAX), t2
+
+
+def test_select_index_cs_ignores_wc_without_cs():
+    m, L = 10, 50
+    f1 = np.arange(m) < m // 2
+    f2 = ~f1
+    ones = np.ones((L, m))
+    zeros = np.zeros((L, m))
+    # with use_cs=False only the Hall certificate matters: Wc = ones must be ignored
+    assert select_index(ones, zeros, f1, f2, 0.1, 0.0, use_cs=False, use_hall=True) == L - 1
+
+
+def test_select_index_wtr_only_affects_training_score():
+    m, L = 10, 50
+    f1 = np.arange(m) < m // 2
+    f2 = ~f1
+    Wc = np.ones((L, m))
+    Hc = np.zeros((L, m))
+    # Wtr drives the CS training score: high training values select the CS certificate (value Wc = 1)
+    Wtr_high = np.ones((L, m))
+    assert select_index(Wc, Hc, f1, f2, 0.1, 0.0, Wtr=Wtr_high) == 0
+    # negative training values: the Hall certificate (zeros) has the better training score everywhere,
+    # so the evaluation values are zero and no threshold qualifies
+    Wtr_low = -np.ones((L, m))
+    assert select_index(Wc, Hc, f1, f2, 0.1, 0.0, Wtr=Wtr_low) == L - 1
 
 
 def test_group_regime_bag_sizes():

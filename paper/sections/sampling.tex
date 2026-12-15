@@ -1,9 +1,9 @@
 \section{Beyond the Worst Case: Bags as Samples}\label{sec:sampling}
 
-Theorem~\ref{thm:sharp} is a negative result for mixed bags: without further structure, nothing better than $\Lw$ can be certified, and for random bags $\Lw$ is close to one. The worst case is attained by a labeling chosen \emph{after} looking at the prediction sets of the bag. In many applications this is implausible. A bag is often a \emph{sample} from a larger unit: the respondents of a survey in a district, the patients a hospital recruits into a registry, the impressions a campaign happens to serve. We now show that this single structural fact restores most of the information lost to aggregation, without assuming anything about how the units differ from each other.
+Theorem~\ref{thm:sharp} is a negative result for mixed bags: without further structure, nothing better than $\Lw$ can be certified, and for random bags $\Lw$ is close to one. The worst case is attained by a labeling chosen \emph{after} looking at the prediction sets of the bag. Often this is implausible, because a bag is a \emph{sample} from a larger unit: the respondents of a survey in a district, or the impressions a campaign happens to serve. This single structural fact restores much of the information lost to aggregation, whatever the differences between units.
 
 \begin{assumption}[Bags are samples]\label{ass:sample}
-Each bag $j$ has a latent type $T_j$, and the types $T_1,\dots,T_{m+1}$ are i.i.d. Given $T_j$, the instances $(X_{ji},Y_{ji})_{i\le n}$ are i.i.d.\ draws from a distribution $P_{T_j}$ on $\cX\times\cY$.
+Each bag $j$, the test bag $m+1$ included, has a latent type $T_j$, and $T_1,\dots,T_{m+1}$ are i.i.d. Given the types, bags are independent, and the instances $(X_{ji},Y_{ji})_{i\le n}$ of bag $j$ are i.i.d.\ draws from a distribution $P_{T_j}$ on $\cX\times\cY$. All bags have the same size $n\ge2$.
 \end{assumption}
 
 The distributions $P_T$ are arbitrary. The class proportions, the feature distribution and the relation between features and labels may all change from bag to bag, so the mixture assumption of \citet{oliveira2026class} is not implied. Random bags are the special case of a single type. What the assumption excludes is a bag that exhausts its unit or that is curated instance by instance; we return to this in Proposition~\ref{prop:finite}.
@@ -27,11 +27,11 @@ The coverage of a fresh test instance is $\mathrm{Cov}(\lambda)=\sum_k\E[\rho_k(
 because the $n$ diagonal terms of $A_kN_k=\sum_{i,i'}\1\{k\in C_i\}\1\{Y_{i'}=k\}$ have mean $\rho_k$ and the off-diagonal terms factorize by independence. If all bags had the same type, \eqref{eq:moments} would identify $\rho_k$ directly. With heterogeneous types, the average of $\gamma_k(T)\pi_k(T)$ over types is not identified, since $\E[A_kN_k]$ confounds it with $\rho_k$. We bound it from above with the elementary inequality $ab\le\frac t2a^2+\frac1{2t}b^2$ applied to centered quantities.
 
 \begin{definition}[Moment certificate]
-For parameters $\theta=(g,p,t)\in\R^K\times\R^K\times\R^K_{>0}$ and a bag with $n\ge2$ instances, let $\hat\gamma_k=A_k/n$, $\hat\pi_k=N_k/n$, $\hat\gamma^{(2)}_k=\frac{A_k(A_k-1)}{n(n-1)}$, $\hat\pi^{(2)}_k=\frac{N_k(N_k-1)}{n(n-1)}$ and
+For parameters $\theta=(g,q,t)\in\R^K\times\R^K\times\R^K_{>0}$ and a bag with $n\ge2$ instances, let $\hat\gamma_k=A_k/n$, $\hat\pi_k=N_k/n$, $\hat\gamma^{(2)}_k=\frac{A_k(A_k-1)}{n(n-1)}$, $\hat\pi^{(2)}_k=\frac{N_k(N_k-1)}{n(n-1)}$ and
 \begin{align*}
-W_\theta=\sum_{k=1}^K\Bigl\{&\tfrac1nA_kN_k-(n-1)\Bigl[g_k\hat\pi_k+p_k\hat\gamma_k-g_kp_k\\
+W_\theta=\sum_{k=1}^K\Bigl\{&\tfrac1nA_kN_k-(n-1)\Bigl[g_k\hat\pi_k+q_k\hat\gamma_k-g_kq_k\\
 &+\tfrac{t_k}{2}\bigl(\hat\gamma^{(2)}_k-2g_k\hat\gamma_k+g_k^2\bigr)\\
-&+\tfrac{1}{2t_k}\bigl(\hat\pi^{(2)}_k-2p_k\hat\pi_k+p_k^2\bigr)\Bigr]\Bigr\}.
+&+\tfrac{1}{2t_k}\bigl(\hat\pi^{(2)}_k-2q_k\hat\pi_k+q_k^2\bigr)\Bigr]\Bigr\}.
 \end{align*}
 \end{definition}
 
@@ -39,22 +39,22 @@ W_\theta=\sum_{k=1}^K\Bigl\{&\tfrac1nA_kN_k-(n-1)\Bigl[g_k\hat\pi_k+p_k\hat\gamm
 Under Assumption~\ref{ass:sample}, for every fixed $\lambda$ and $\theta$,
 \begin{align*}
 \E[W_\theta]&=\mathrm{Cov}(\lambda)-\frac{n-1}{2}\sum_{k}\E\bigl[D_k^2\bigr],\\
-D_k&=\sqrt{t_k}\,(\gamma_k-g_k)-(\pi_k-p_k)/\sqrt{t_k},
+D_k&=\sqrt{t_k}\,(\gamma_k-g_k)-(\pi_k-q_k)/\sqrt{t_k},
 \end{align*}
-where $\gamma_k=\gamma_k(T)$ and $\pi_k=\pi_k(T)$. In particular $\E[W_\theta]\le\mathrm{Cov}(\lambda)$, with equality if and only if $\pi_k(T)-p_k=t_k(\gamma_k(T)-g_k)$ almost surely for every $k$.
+where $\gamma_k=\gamma_k(T)$ and $\pi_k=\pi_k(T)$. In particular $\E[W_\theta]\le\mathrm{Cov}(\lambda)$, with equality if and only if $\pi_k(T)-q_k=t_k(\gamma_k(T)-g_k)$ almost surely for every $k$ (recall $t_k>0$).
 \end{theorem}
 
-Three consequences follow. First, \emph{every} $\theta$ gives a valid lower bound on coverage, so $\theta$ may be fitted on data without endangering validity, as long as it is not fitted on the bags to which the certificate is applied. Second, the slack is minimized at $g_k=\E\gamma_k$, $p_k=\E\pi_k$ and $t_k=\mathrm{sd}(\pi_k)/\mathrm{sd}(\gamma_k)$, where it equals
+Three consequences follow. First, \emph{every} $\theta$ gives a valid lower bound on coverage, so $\theta$ may be fitted on data without endangering validity, as long as it is not fitted on the bags to which the certificate is applied. Second, the slack is minimized at $g_k=\E\gamma_k$, $q_k=\E\pi_k$ and $t_k=\mathrm{sd}(\pi_k)/\mathrm{sd}(\gamma_k)$, where it equals
 \begin{equation}\label{eq:slack}
 (n-1)\sum_k\bigl[\mathrm{sd}(\gamma_k)\,\mathrm{sd}(\pi_k)-\mathrm{Cov}(\gamma_k,\pi_k)\bigr],
 \end{equation}
-and all of these quantities are identified by \eqref{eq:moments}. Third, the certificate is exact when bags are homogeneous, and more generally whenever the prevalence of each class and the rate at which it is included in prediction sets are affinely related across bags.
+The minimizing parameters are identified by \eqref{eq:moments}, since the means and variances of $\gamma_k$ and $\pi_k$ are. The slack itself is not, because $\mathrm{Cov}(\gamma_k,\pi_k)$ is confounded with $\rho_k$; it is at most $2(n-1)\sum_k\mathrm{sd}(\gamma_k)\mathrm{sd}(\pi_k)$, which is identified. Third, the certificate is exact when bags are homogeneous, and more generally whenever the prevalence of each class is an increasing affine function, across bags, of the rate at which the class is included in prediction sets.
 
 \begin{corollary}[Random bags]\label{cor:random}
-If all bags have the same type and $n\ge2$, then $\mathrm{Cov}(\lambda)=\E[W_\theta]$ with $g=\gamma$, $p=\pi$ and any $t$. Coverage is point-identified from label proportions, although its sharp worst-case bound (Theorem~\ref{thm:sharp}) can be vacuous.
+If all bags have the same type and $n\ge2$, then $\mathrm{Cov}(\lambda)=\E[W_\theta]$ with $g=\gamma$, $q=\pi$ and any $t$. Coverage is point-identified from label proportions, although its sharp worst-case bound (Theorem~\ref{thm:sharp}) can be vacuous.
 \end{corollary}
 
-There is no conflict between Corollary~\ref{cor:random} and Theorem~\ref{thm:sharp}: the laws that attain the worst case make the labels of a bag depend on which instances were drawn together, which Assumption~\ref{ass:sample} rules out. The slack \eqref{eq:slack} grows linearly in the bag size, because one bag contains $n$ within-instance terms that carry the signal $\rho_k$ and $n(n-1)$ cross terms that carry the nuisance $\gamma_k\pi_k$. Large heterogeneous bags are therefore intrinsically hard, and the moment certificate does not replace the worst-case certificate there.
+There is no conflict between Corollary~\ref{cor:random} and Theorem~\ref{thm:sharp}: the laws that attain the worst case make the labels of a bag depend on which instances were drawn together, which Assumption~\ref{ass:sample} rules out. The slack \eqref{eq:slack} grows linearly in the bag size: in $\E[A_kN_k]/n$ the nuisance $\gamma_k\pi_k$ enters with a coefficient $n-1$ times that of the signal $\rho_k$. Large heterogeneous bags are therefore intrinsically hard, and the moment certificate does not replace the worst-case certificate there.
 
 \paragraph{When a bag exhausts its unit.}
 Assumption~\ref{ass:sample} idealizes sampling from a large unit. Suppose instead that a bag is a simple random sample without replacement from a finite unit of $M\ge n$ instances, whose empirical distribution plays the role of $P_T$.
@@ -71,41 +71,45 @@ The certificate can thus be optimistic by a term of order $(n-1)/(M-1)$, the sam
 
 \subsection{Adaptive calibration}
 
-We now have two lower bounds on the coverage of $C_\lambda$ that are averages over bags: the worst-case certificate $H_j(\lambda)=1-\Lw_j(\lambda)$, valid under Assumption~\ref{ass:exch}, and the moment certificate $W_{\theta,j}(\lambda)$, valid under Assumption~\ref{ass:sample}. Neither dominates. Algorithm~\ref{alg:adaptive} lets the data choose. It has three ingredients.
+We now have two lower bounds on the coverage of $C_\lambda$ that are averages over bags: the worst-case certificate $H_j(\lambda)=1-\Lw_j(\lambda)$, valid under Assumption~\ref{ass:exch}, and the moment certificate $W_{\theta,j}(\lambda)$, valid under Assumption~\ref{ass:sample}. Neither dominates. Algorithm~\ref{alg:adaptive} turns either certificate into a threshold, and the adaptive method keeps the better of the two. It has three ingredients.
 
-\emph{Cross-fitting.} The bags are split into two folds. The parameters $\hat\theta(\lambda)$ are estimated on one fold by plugging the empirical moments \eqref{eq:moments} into the minimizer of the slack, with $t_k$ shrunk towards its value for homogeneous bags (Appendix~\ref{app:impl}), and the certificate is evaluated on the other fold.
+\emph{Cross-fitting.} The bags are split into two folds. The parameters $\hat\theta(\lambda)$ are estimated on one fold by plugging the empirical moments \eqref{eq:moments} into the minimizer of the slack, with $t_k$ shrunk towards its value for homogeneous bags and clipped to $[1/20,20]$ (Appendix~\ref{app:impl}), and the certificate is evaluated on the other fold.
 
-\emph{Monotone envelope.} Coverage is non-decreasing in $\lambda$, but the certified value need not be, since the slack \eqref{eq:slack} changes with $\lambda$. Any certificate for $\lambda'\le\lambda$ is also a certificate for $\lambda$. For each $\lambda$ on a grid, we therefore select, using the training fold only, the pair (certificate type, $\lambda'\le\lambda$) with the highest training score, and evaluate that pair on the other fold. We denote the resulting per-bag values by $V_j(\lambda)$.
+\emph{Monotone envelope.} Coverage is non-decreasing in $\lambda$, but the certified value need not be, since the slack \eqref{eq:slack} changes with $\lambda$. Any certificate for $\lambda'\le\lambda$ is also a certificate for $\lambda$. For each fold and each $\lambda$ on a grid, we therefore select, using the training fold only, the $\lambda'\le\lambda$ with the highest training score, and evaluate the certificate at $\lambda'$ on the other fold. We denote the resulting per-bag values by $V_j(\lambda)$.
 
-\emph{Fixed-sequence testing.} Starting from $\lambda_{\max}$, we move down the grid as long as the lower confidence bound $\bar V(\lambda)-z_{1-\delta}\,\hat\sigma_V(\lambda)/\sqrt m$ stays above $1-\alpha$, and return the last threshold that passed.
+\emph{Fixed-sequence testing.} Starting from $\lambda_{\max}$, we move down the grid as long as the lower confidence bound $\mathrm{LCB}(\lambda)=\bar V(\lambda)-z\,\widehat{\mathrm{se}}(\lambda)$ stays above $1-\alpha$, and return the last threshold that passed.
 
 \begin{algorithm}[t]
-\caption{Adaptive certified calibration (AC-CP)}\label{alg:adaptive}
+\caption{Certified calibration}\label{alg:adaptive}
 \begin{algorithmic}[1]
-\Require bags $O_{1:m}$; grid $\lambda_1<\dots<\lambda_L=\lambda_{\max}$; $\alpha$, $\delta$
+\Require bags $O_{1:m}$ of equal size; grid $\lambda_1<\dots<\lambda_L=\lambda_{\max}$; $\alpha$, $\delta$
+\Function{Select}{certificate $c\in\{W,H\}$, quantile $z$}
 \State split bags into folds $F_1,F_2$
 \For{$(F,F')\in\{(F_1,F_2),(F_2,F_1)\}$}
   \For{$\ell=1,\dots,L$}
-    \State fit $\hat\theta_\ell$ on $F$; scores $s^W_\ell,s^H_\ell\gets$ training means of $W_{\hat\theta_\ell}(\lambda_\ell)$ (minus one s.e.) and $H(\lambda_\ell)$ on $F$
-    \State $(c,\ell')\gets$ best score among $\{W,H\}\times\{1..\ell\}$
+    \State if $c=W$: fit $\hat\theta_\ell$ on $F$
+    \State $s_\ell\gets$ training score of $c$ at $\lambda_\ell$ on $F$
+    \State $\ell'\gets$ index $u\le\ell$ with the largest $s_u$
     \State $V_j(\lambda_\ell)\gets$ certificate $c$ at $\lambda_{\ell'}$, for $j\in F'$
   \EndFor
 \EndFor
 \State $\ell\gets L$
 \While{$\ell>1$ and $\mathrm{LCB}(\lambda_{\ell-1})\ge1-\alpha$} $\ell\gets\ell-1$ \EndWhile
-\State \Return $\lamhat=\lambda_\ell$ if $\mathrm{LCB}(\lambda_\ell)\ge 1-\alpha$, else $\lambda_{\max}$
+\State \Return $\lambda_\ell$ if $\mathrm{LCB}(\lambda_\ell)\ge 1-\alpha$, else $\lambda_{\max}$
+\EndFunction
+\State SC-CP: $\lamhat\gets\textsc{Select}(W,z_{1-\delta})$
+\State WC-CP: $\lamhat\gets\textsc{Select}(H,z_{1-\delta})$
+\State AC-CP: $\lamhat\gets$ the smaller of $\textsc{Select}(W,z_{1-\delta/2})$
+\Statex \hspace{1em} and $\textsc{Select}(H,z_{1-\delta/2})$
 \end{algorithmic}
 \end{algorithm}
 
-\begin{theorem}[Validity of adaptive calibration]\label{thm:adaptive}
-Let the bags satisfy Assumption~\ref{ass:sample}. Suppose that $\hat\theta$ and the envelope selection are computed from bags that are independent of the $m_2$ bags on which $V$ is evaluated, and that $t_k\in[\underline t,\overline t]$ with $0<\underline t\le\overline t<\infty$, so that $V_j(\lambda)\in[a,b]$ for constants $a<b$. Then Algorithm~\ref{alg:adaptive} with $\mathrm{LCB}(\lambda)=\bar V(\lambda)-(b-a)\sqrt{\log(1/\delta)/(2m_2)}$ satisfies
+\begin{theorem}[Validity of certified calibration]\label{thm:adaptive}
+Consider the single-split version of \textsc{Select}: the grid, $\hat\theta$ and the envelope are computed from bags that are independent of the $m_2$ bags on which $V$ is evaluated, and $\widehat{\mathrm{se}}=\hat\sigma_V/\sqrt{m_2}$. Under Assumption~\ref{ass:sample}, the thresholds of SC-CP and AC-CP satisfy
 \[
-\P\Bigl(\P\bigl(Y\in C_{\lamhat}(X)\mid O_{1:m}\bigr)\ge1-\alpha\Bigr)\ \ge\ 1-\delta .
+\liminf_{m_2\to\infty}\ \P\Bigl(\P\bigl(Y\in C_{\lamhat}(X)\mid O_{1:m}\bigr)\ge1-\alpha\Bigr)\ \ge\ 1-\delta .
 \]
-With the normal-approximation bound of Algorithm~\ref{alg:adaptive}, the statement holds asymptotically as $m_2\to\infty$. If only the worst-case certificate is used, Assumption~\ref{ass:sample} can be replaced by i.i.d.\ bags.
+For WC-CP the same holds for i.i.d.\ bags without Assumption~\ref{ass:sample}. Since $t_k$ is clipped, $V_j(\lambda)\in[a,b]$ for constants $a<b$, and with $\mathrm{LCB}(\lambda)=\bar V(\lambda)-(b-a)\sqrt{\log(1/\delta')/(2m_2)}$ in place of the normal quantile $z_{1-\delta'}$ the bound holds for every $m_2$.
 \end{theorem}
 
-The proof (Appendix~\ref{app:proofs}) combines Theorem~\ref{thm:cert}, the monotonicity of coverage, and the fact that a fixed-sequence procedure errs only if it rejects the first false hypothesis on its path \citep{bauer1991multiple,angelopoulos2025learn}. Our implementation uses both folds in turn (cross-fitting) and the normal approximation. This does not have the finite-sample guarantee of the single-split version, and we check its error rate empirically. We write AC-CP for the adaptive method, SC-CP for the variant that uses only the moment certificate, and keep PI-CP for the worst-case method. Setting $z_{1-\delta}=0$ gives variants that target coverage on average, which we mark with the suffix ``mean''.
-
-\paragraph{How much is a bag worth?}
-For random bags, $W_\theta$ is an unbiased estimate of coverage, so the only cost of aggregation is variance. If the model is accurate, $A_k$ and $N_k$ are strongly dependent and the variance of $W_\theta$ is close to that of the labeled bag coverage; Section~\ref{sec:exp} shows that calibration from proportions then matches calibration from instance labels. This contrasts with the worst-case view, in which a random bag is worth nothing.
+The proof (Appendix~\ref{app:sampling}) combines Theorem~\ref{thm:cert}, the monotonicity of coverage, the fact that a fixed-sequence procedure errs only if it rejects the first false hypothesis on its path \citep{bauer1991multiple,angelopoulos2025learn}, and a union bound over the two certificates for AC-CP. The finite-sample version is of theoretical interest only: the range $b-a$ of the moment certificate is of order $nK$, so the Hoeffding bound is far too conservative for the sample sizes we consider. Our implementation uses the normal approximation, uses both folds in turn (cross-fitting) with a standard error that combines the two fold-wise variances, and builds the grid from the calibration scores, which depend on features only. It is therefore justified asymptotically at best, and we report its empirical error rate in Section~\ref{sec:exp}. PI-CRC and PI-UCB remain the finite-sample methods of Section~\ref{sec:method}.

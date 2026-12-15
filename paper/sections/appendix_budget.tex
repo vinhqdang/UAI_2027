@@ -1,6 +1,6 @@
 \section{A Sensitivity Budget between Trusting the Model and the Worst Case}\label{sec:budget}
 
-The worst case allows any labeling consistent with the counts. At the other extreme, pseudo-labeling trusts the most likely labeling $\hat\sigma_j\in\Sigma(N_j)$ under the model, but offers no guarantee. We interpolate with a \emph{budget} $\gamma\in[0,1]$. Assume that the true labeling of each bag differs from $\hat\sigma_j$ in at most $G_j$ positions (defined below), and let
+The worst case allows any labeling consistent with the counts. At the other extreme, pseudo-labeling trusts the most likely labeling $\hat\sigma_j\in\Sigma(N_j)$ under the model, but offers no guarantee. We interpolate with a \emph{budget} $\gamma\in[0,1]$ (in this appendix, $\gamma$ denotes the budget and not the inclusion rate of Section~\ref{sec:sampling}). Assume that the true labeling of each bag differs from $\hat\sigma_j$ in at most $G_j$ positions (defined below), and let
 \[
 \underline m_j^{\gamma}=\min_{\substack{\sigma\in\Sigma(N_j)\\ d_H(\sigma,\hat\sigma_j)\le G_j}}\ \sum_i\1\{\sigma_i\in C_{ji}\}.
 \]

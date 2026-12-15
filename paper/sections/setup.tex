@@ -17,7 +17,7 @@ for $\lambda\in\Lambda=[\lambda_{\min},\lambda_{\max}]$, with $C_{\lambda_{\max}
 The full bags $Z_1,\dots,Z_{m+1}$ are exchangeable, and $I$ is independent of them.
 \end{assumption}
 
-Assumption~\ref{ass:exch} is the only assumption needed for the worst-case method of Section~\ref{sec:method}. Within a bag, features and labels may depend on each other and on the bag in an arbitrary way. Bags may be formed by geography, by clustering on features, by sorting on a model's output, or adversarially, as long as the resulting bags are exchangeable. This holds, for instance, whenever a fixed collection of bags is split at random into calibration and test bags. In contrast, the mixture assumption of \citet{oliveira2026class} requires that $X\mid Y=k$ has the same law in every bag.
+Assumption~\ref{ass:exch} is the only assumption needed for the worst-case method of Section~\ref{sec:method}. Within a bag, features and labels may depend on each other and on the bag in an arbitrary way. Bags may be formed by geography, by clustering on features, or adversarially, as long as they are exchangeable, for instance because a fixed collection of bags is split at random into calibration and test bags. In contrast, the mixture assumption of \citet{oliveira2026class} requires that $X\mid Y=k$ has the same law in every bag.
 
 \paragraph{Bag miscoverage.}
 For a bag $Z_j$ with $n_j$ instances, its (unobservable) miscoverage at $\lambda$ is
@@ -52,10 +52,10 @@ For any sets $C_1,\dots,C_n\subseteq\cY$ and counts $N$ with $\sum_kN_k=n$, writ
 \end{align}
 \end{proposition}
 
-The proof (Appendix~\ref{app:proofs}) casts the largest number of \emph{uncovered} instances as a maximum flow in the bipartite graph that links instance $i$ to label $k$ when $k\notin C_i$, with capacity $N_k$ at label $k$. The max-flow/min-cut theorem \citep{ford1956maximal,gale1957theorem} then gives \eqref{eq:hall-min}. The formula has a direct reading. For every label subset $U$, at least $N(U)$ instances carry a label in $U$. At most $|\{i: U\not\subseteq C_i\}|$ of them can avoid being covered, because an instance whose set contains $U$ is covered whatever label in $U$ it carries. The bound is attained by the best choice of $U$. With $K=2$, \eqref{eq:hall-min}--\eqref{eq:hall-max} reduce to the Duncan--Davis bounds of ecological inference \citep{duncan1953alternative}.
+The proof (Appendix~\ref{app:proofs}) casts the largest number of \emph{uncovered} instances as a maximum flow in the bipartite graph that links instance $i$ to label $k$ when $k\notin C_i$, with capacity $N_k$ at label $k$. The max-flow/min-cut theorem \citep{ford1956maximal,gale1957theorem} then gives \eqref{eq:hall-min}. With $K=2$, \eqref{eq:hall-min}--\eqref{eq:hall-max} reduce to the Duncan--Davis bounds of ecological inference \citep{duncan1953alternative}.
 
 \paragraph{Computation.}
-Encode each set $C_i$ as a $K$-bit mask and let $h_j$ be the histogram of masks in bag $j$. The superset sum $f_j(U)=\sum_{S\supseteq U}h_j(S)=|\{i:U\subseteq C_{ji}\}|$ is a zeta transform, computable in $O(K2^K)$ operations \citep{bjorklund2007fourier}, and $\underline m_j=\max_U\{N_j(U)-n_j+f_j(U)\}$. The cost per bag does not depend on $n_j$ beyond building the histogram, and the transform vectorizes across bags. The best case uses the analogous subset-sum transform. For large $K$, any max-flow solver computes $\underline m_j$ in polynomial time.
+Encode each set $C_i$ as a $K$-bit mask and let $h_j$ be the histogram of masks in bag $j$. The superset sum $f_j(U)=\sum_{S\supseteq U}h_j(S)=|\{i:U\subseteq C_{ji}\}|$ is a zeta transform, computable in $O(K2^K)$ operations \citep{bjorklund2007fourier}, and $\underline m_j=\max_U\{N_j(U)-n_j+f_j(U)\}$. For large $K$, any max-flow solver computes $\underline m_j$ in polynomial time.
 
 \begin{theorem}[Sharpness]\label{thm:sharp}
 Fix the score $s$ and a threshold $\lambda$, and let $Q$ be a law of observed bags $O=(X_{1:n},N)$. Let $\mathcal P(Q)$ be the set of laws of full bags $Z=(X_{1:n},Y_{1:n})$ whose induced law of $O$ is $Q$. Then
@@ -80,11 +80,7 @@ Under Assumption~\ref{ass:exch}, PI-CRC satisfies
 \]
 \end{theorem}
 
-\begin{proof}[Proof sketch]
-The losses $\Lw_1,\dots,\Lw_{m+1}$ are fixed functions of $O_1,\dots,O_{m+1}$, so they are exchangeable random functions taking values in $[0,1]$. They are non-increasing and right-continuous, with $\Lw_j(\lambda_{\max})=0\le\alpha$. The conformal risk control theorem \citep[Thm.~1]{angelopoulos2024conformal} therefore gives $\E[\Lw_{m+1}(\lamhat)]\le\alpha$. Since $\lamhat$ is independent of $I$ and $\ell_{m+1}\le\Lw_{m+1}$ pointwise, the miscoverage equals $\E[\ell_{m+1}(\lamhat)]\le\E[\Lw_{m+1}(\lamhat)]$.
-\end{proof}
-
-Note that $\Lw_{m+1}$ never has to be computed. The argument only needs it to be the same function of the test bag that is applied to the calibration bags. The guarantee is marginal over calibration and test data. By Theorem~\ref{thm:sharp}, the first inequality cannot be improved at any fixed threshold. Because $\lamhat$ is random, a single adversarial labeling need not attain it at every threshold simultaneously. If no threshold satisfies \eqref{eq:crc}, we set $\lamhat=\lambda_{\max}$ and output the full label set. The same convention applies to PI-UCB.
+The proof applies the conformal risk control theorem to the exchangeable, monotone losses $\Lw_j$ and uses $\ell_j\le\Lw_j$ (Appendix~\ref{app:proofs}). The guarantee is marginal over calibration and test data. By Theorem~\ref{thm:sharp}, it cannot be improved at any fixed threshold. If no threshold satisfies \eqref{eq:crc}, we set $\lamhat=\lambda_{\max}$ and output the full label set. The same convention applies to PI-UCB.
 
 \paragraph{High-probability version.}
 When the calibration set is reused for many predictions, a training-conditional guarantee is preferable \citep{vovk2012conditional,bates2021distribution}. PI-UCB replaces \eqref{eq:crc} with $\lamhat=\inf\{\lambda:\hat R_m(\lambda')+\sqrt{\log(1/\delta)/(2m)}\le\alpha\ \forall\lambda'\ge\lambda\}$.
@@ -115,4 +111,4 @@ The bound is attained for every value of $p_j\ge1/2$ (Appendix~\ref{app:proofs})
 If every bag is pure ($p_j=1$), then $\Lw_j=\ell_j$ and PI-CRC coincides with conformal risk control on the true bag miscoverage. Its sets approximately match those calibrated with instance labels. The two differ only through finite-sample corrections ($1/(m+1)$ on the average bag loss versus a quantile correction of order $1/(nm+1)$).
 \end{corollary}
 
-Proposition~\ref{prop:purity} explains when the worst-case method is efficient. In bags formed from features, such as neighborhoods, clusters or sorted model outputs, labels tend to be homogeneous and the price of robustness is small. In large mixed bags, $p_j$ approaches the largest class prior, and worst-case coverage becomes uninformative unless the sets are large. By Theorem~\ref{thm:sharp}, this cost is intrinsic to robustness against arbitrary bag formation, and smaller sets require assumptions. Section~\ref{sec:sampling} introduces a mild one. Appendix~\ref{sec:budget} studies a sensitivity budget that interpolates between the worst case and trusting the model, and Appendix~\ref{app:ext} discusses class-conditional coverage and unequal bag sizes.
+Proposition~\ref{prop:purity} explains when the worst-case method is efficient. It is efficient for nearly pure bags, and uninformative for large mixed bags, where $p_j$ approaches the largest class prior. By Theorem~\ref{thm:sharp}, this cost is intrinsic to robustness against arbitrary bag formation, and smaller sets require assumptions. Section~\ref{sec:sampling} introduces a mild one. Appendix~\ref{sec:budget} studies a sensitivity budget that interpolates between the worst case and trusting the model, and Appendix~\ref{app:ext} discusses class-conditional coverage and unequal bag sizes.

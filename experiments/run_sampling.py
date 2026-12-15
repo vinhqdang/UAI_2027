@@ -31,10 +31,10 @@ REGIMES = ["random", "group", "cluster", "predclass"]
 ALPHA = 0.1
 DELTA = 0.1
 LABELLED = {"lab_crc", "lab_ucb"}
-SAMPLING = {"sm_crc", "sm_ucb", "ad_crc", "ad_ucb"}
-ALL_METHODS = ["oracle", "lab_crc", "lab_ucb", "sm_crc", "sm_ucb", "ad_crc", "ad_ucb",
+SAMPLING = {"sm_crc", "sm_ucb", "ad_crc", "ad_ucb", "wc_crc", "wc_ucb"}
+ALL_METHODS = ["oracle", "lab_crc", "lab_ucb", "sm_crc", "sm_ucb", "ad_crc", "ad_ucb", "wc_crc", "wc_ucb",
                "pi_crc", "pi_ucb", "mixreg", "pseudo", "soft"]
-MSWEEP_METHODS = ["oracle", "lab_ucb", "sm_ucb", "ad_ucb", "pi_ucb", "mixreg"]
+MSWEEP_METHODS = ["oracle", "lab_ucb", "sm_ucb", "ad_ucb", "wc_ucb", "pi_ucb", "mixreg"]
 MSWEEP_SIZES = [100, 200, 400, 800, 1600]
 
 EXPERIMENTS = {
