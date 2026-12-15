@@ -183,7 +183,8 @@ def alpha_table(df, path):
 
 def timing_table(df, path):
     g = df.groupby(["K", "n", "method"])["seconds"].mean().unstack("method")
-    cols = [c for c in ["zeta", "maxflow_loop", "brute"] if c in g.columns]
+    cols = [c for c in ["zeta", "maxflow_loop"] if c in g.columns]
+    g = g[cols].dropna()
     lines = [r"\begin{tabular}{rr" + "r" * len(cols) + "}", r"\toprule",
              r"$K$ & $n$ & " + " & ".join({"zeta": "Zeta (ours)", "maxflow_loop": "Max-flow",
                                              "brute": "Enumeration"}[c] for c in cols) + r" \\", r"\midrule"]
@@ -221,3 +222,57 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def fig_budget(df):
+    dsets = [d for d in ["pendigits", "satimage", "covertype", "fashion"] if d in set(df.dataset)]
+    cols = {"pendigits": "#0072B2", "satimage": "#009E73", "covertype": "#D55E00", "fashion": "#CC79A7"}
+    fig, axes = plt.subplots(1, 2, figsize=(3.4, 1.6))
+    for d in dsets:
+        for r, ls in [("cluster", "-"), ("random", ":")]:
+            sub = df[(df.dataset == d) & (df.regime == r)]
+            g = sub.groupby("gamma").mean(numeric_only=True).reset_index()
+            axes[0].plot(g.gamma, g.budget_cov, ls=ls, marker="o", color=cols[d],
+                         label=DSN[d] if r == "cluster" else None)
+            axes[1].plot(g.gamma, g.budget_size / g.oracle_size, ls=ls, marker="o", color=cols[d])
+    axes[0].axhline(0.9, color="grey", lw=0.7, ls="--")
+    axes[0].set_xlabel(r"budget $\gamma$")
+    axes[0].set_ylabel("coverage")
+    axes[1].set_xlabel(r"budget $\gamma$")
+    axes[1].set_ylabel("size / oracle size")
+    axes[1].set_yscale("log")
+    axes[0].legend(frameon=False, fontsize=5.5, loc="lower right")
+    for a in axes:
+        a.tick_params(length=2)
+    fig.tight_layout(w_pad=0.6)
+    fig.savefig(os.path.join(FIG, "fig_budget.pdf"), bbox_inches="tight")
+    plt.close(fig)
+
+
+def leakage_table(df, path, n=8):
+    sub = df[df.n == n].copy()
+    sub["best"] = sub[["acc_majority", "acc_count"]].max(axis=1)
+    g = sub.groupby(["dataset", "regime"]).mean(numeric_only=True)
+    lines = [r"\begin{tabular}{lrrrr}", r"\toprule",
+             r"Data & Model acc. & Random & Cluster & Pred.-class \\", r"\midrule"]
+    for d in [x for x in DSN if x in set(sub.dataset)]:
+        cells = [f"{g.loc[(d, 'random'), 'acc_model']:.3f}"]
+        for r in ["random", "cluster", "predclass"]:
+            gain = g.loc[(d, r), "best"] - g.loc[(d, r), "acc_model"]
+            cells.append(f"{gain:+.3f}")
+        lines.append(DSN[d] + " & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def extra_main():
+    e7 = _read("E7_budget.csv")
+    if e7 is not None:
+        fig_budget(e7)
+    lk = _read("leakage.csv")
+    if lk is not None:
+        leakage_table(lk, os.path.join(TAB, "tab_leakage.tex"))
+
+
+if __name__ == "__main__":
+    extra_main()

@@ -37,6 +37,17 @@ Let $R(\lambda)=\E\Lw(\lambda)$. By dominated convergence, $R$ is non-increasing
 
 Let $D_k=\{i:k\notin C_i\}$. Any labeling in $\Sigma(N)$ places label $k$ on $N_k$ instances, and at most $|D_k|$ of them lie in $D_k$, so at least $N_k-|D_k|$ instances of class $k$ are covered. Conversely, place label $k$ on $\min\{N_k,|D_k|\}$ instances of $D_k$ and on arbitrary other instances, then fill the remaining slots arbitrarily. This attains the bound. \qed
 
+\section{Extensions}\label{app:ext}
+
+\paragraph{Class-conditional coverage.}
+Coverage for class $k$ admits an even simpler worst case. Placing label $k$ on the instances whose sets exclude $k$ shows that at least $\max\{0,N_k-|\{i:k\notin C_i\}|\}$ of the $N_k$ instances of class $k$ are covered, and this bound is attained (Appendix~\ref{app:proofs}). The per-class worst cases are attained separately, not jointly. Since $\P(Y\notin C\mid Y=k)=\E[\text{uncovered}_k]/\E[N_k]$, a per-class threshold can be calibrated with conformal risk control on the losses $(N_k-\text{covered}_k)/n_{\max}$ at level $\alpha\,\underline\nu_k/n_{\max}$, where $\underline\nu_k\le\E N_k$ (as in the next remark). We leave an empirical study of this extension to future work.
+
+
+\paragraph{Unequal bag sizes.}
+Theorem~\ref{thm:valid} targets a uniformly drawn instance of a uniformly drawn bag. If the test instance is instead drawn uniformly from all instances, its miscoverage is $\E[n\ell]/\E[n]$. Applying conformal risk control to the losses $n_j\Lw_j/n_{\max}\in[0,1]$ at level $\alpha\,\underline n/n_{\max}$, where $n_{\max}$ bounds the bag size and $\underline n\le\E[n]$, controls this quantity at level $\alpha$. This requires the pairs $(Z_j,n_j)$ to be exchangeable. With equal bag sizes, as in our experiments, the two targets coincide.
+
+
+
 \section{Experimental Details}\label{app:exp}
 
 \paragraph{Models.}
@@ -53,4 +64,36 @@ On 300 random instances with $K\in\{2,\dots,5\}$ and $n\le 6$, the subset-transf
 
 \section{Additional Results}\label{app:more}
 
-APPENDIX-PLACEHOLDER
+\input{tables/tab_weak}
+
+\paragraph{Miscoverage level.}
+Table~\ref{tab:alpha} repeats the main experiment for $\alpha\in\{0.05,0.1,0.2\}$ on random and cluster bags. Across all 60 combinations of dataset, regime, level and method, PI-CRC and PI-UCB attain mean coverage at least $1-\alpha$. The baselines show the same failure patterns as in Table~\ref{tab:main}.
+
+\begin{table}[h]
+\centering
+\caption{Coverage and set size across miscoverage levels ($n=8$, 100 repetitions). Red: mean coverage more than $0.005$ below $1-\alpha$.}
+\label{tab:alpha}
+\scriptsize
+\setlength{\tabcolsep}{2.5pt}
+\input{tables/tab_alpha}
+\end{table}
+
+\paragraph{Bag size on Synthetic.}
+Figure~\ref{fig:nsweep-syn} repeats Figure~\ref{fig:nsweep} on the synthetic task ($K=5$). The pattern is the same, with a smaller price on cluster bags because the classes are better separated.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/fig_nsweep_synthetic.pdf}
+\caption{Coverage and set size against bag size on Synthetic (100 repetitions).}
+\label{fig:nsweep-syn}
+\end{figure}
+
+\paragraph{Runtime.}
+\begin{table}[h]
+\centering
+\caption{Seconds to compute $\underline m_j$ for 200 bags (mean of repeated runs on one CPU core).}
+\label{tab:timing}
+\small
+\input{tables/tab_timing}
+\end{table}
+

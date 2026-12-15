@@ -58,10 +58,13 @@ The proof (Appendix~\ref{app:proofs}) casts the largest number of \emph{uncovere
 Encode each set $C_i$ as a $K$-bit mask and let $h_j$ be the histogram of masks in bag $j$. The superset sum $f_j(U)=\sum_{S\supseteq U}h_j(S)=|\{i:U\subseteq C_{ji}\}|$ is a zeta transform, computable in $O(K2^K)$ operations \citep{bjorklund2007fourier}, and $\underline m_j=\max_U\{N_j(U)-n_j+f_j(U)\}$. The cost per bag does not depend on $n_j$ beyond building the histogram, and the transform vectorizes across bags. The best case uses the analogous subset-sum transform. For large $K$, any max-flow solver computes $\underline m_j$ in polynomial time.
 
 \begin{theorem}[Sharpness]\label{thm:sharp}
-Let the observed bags $O_1,O_2,\dots$ be i.i.d.\ with law $Q$ and fix $\lambda$. For any full-data law with i.i.d.\ bags whose observed marginal is $Q$, the miscoverage $\E\ell(\lambda)$ lies in $[\E_Q\Lb(\lambda),\E_Q\Lw(\lambda)]$. Conversely, every value in this interval is the miscoverage under some such law.
+Fix the score $s$ and a threshold $\lambda$, and let $Q$ be a law of observed bags $O=(X_{1:n},N)$. Let $\mathcal P(Q)$ be the set of laws of full bags $Z=(X_{1:n},Y_{1:n})$ whose induced law of $O$ is $Q$. Then
+\[
+\bigl\{\E_P\,\ell(\lambda):P\in\mathcal P(Q)\bigr\}=\bigl[\E_Q\Lb(\lambda),\,\E_Q\Lw(\lambda)\bigr].
+\]
 \end{theorem}
 
-Theorem~\ref{thm:sharp} says that $\E\Lw(\lambda)$ is the \emph{least} upper bound on miscoverage that can be certified from aggregated data without assumptions on bag formation. Any procedure that certifies coverage $1-\alpha$ at a fixed $\lambda$ under all such laws must therefore have $\E_Q\Lw(\lambda)\le\alpha$. The proof labels each bag by a measurable selection of the minimizing (or maximizing) labeling and mixes the two constructions.
+For every fixed threshold, then, $\E_Q\Lw(\lambda)$ is the least upper bound on miscoverage that holds for all laws compatible with the aggregated data. A threshold certified at level $\alpha$ for all of $\mathcal P(Q)$ must satisfy $\E_Q\Lw(\lambda)\le\alpha$. The proof labels each bag with a measurable selection of the minimizing or maximizing labeling and mixes the two constructions. \emph{Scope.} $\mathcal P(Q)$ contains laws in which the conditional law of labels given features varies from bag to bag, which is equivalent to allowing bag formation to depend on labels. If one additionally knows that bags are formed from features alone and that $P(Y\mid X)$ is the same in every bag, the identified set can be strictly smaller. Exploiting such structure without reintroducing the mixture assumption is left to future work.
 
 \subsection{Calibration with the worst-case loss}
 
@@ -98,7 +101,7 @@ Under Assumption~\ref{ass:exch}, PI-CRC satisfies
 The losses $\Lw_1,\dots,\Lw_{m+1}$ are fixed functions of $O_1,\dots,O_{m+1}$, so they are exchangeable random functions taking values in $[0,1]$. They are non-increasing and right-continuous, with $\Lw_j(\lambda_{\max})=0\le\alpha$. The conformal risk control theorem \citep[Thm.~1]{angelopoulos2024conformal} therefore gives $\E[\Lw_{m+1}(\lamhat)]\le\alpha$. Since $\lamhat$ is independent of $I$ and $\ell_{m+1}\le\Lw_{m+1}$ pointwise, the miscoverage equals $\E[\ell_{m+1}(\lamhat)]\le\E[\Lw_{m+1}(\lamhat)]$.
 \end{proof}
 
-Note that $\Lw_{m+1}$ never has to be computed. The argument only needs it to be the same function of the test bag that is applied to the calibration bags. The guarantee is marginal over calibration and test data. Theorem~\ref{thm:sharp} shows that the intermediate quantity $\E[\Lw_{m+1}(\lamhat)]$ is exactly what nature can force on us. If the data custodian labels each bag adversarially, the first inequality becomes an equality.
+Note that $\Lw_{m+1}$ never has to be computed. The argument only needs it to be the same function of the test bag that is applied to the calibration bags. The guarantee is marginal over calibration and test data. By Theorem~\ref{thm:sharp}, the first inequality cannot be improved at any fixed threshold. Because $\lamhat$ is random, a single adversarial labeling need not attain it at every threshold simultaneously. If no threshold satisfies \eqref{eq:crc}, we set $\lamhat=\lambda_{\max}$ and output the full label set. The same convention applies to PI-UCB.
 
 \paragraph{High-probability version.}
 When the calibration set is reused for many predictions, a training-conditional guarantee is preferable \citep{vovk2012conditional,bates2021distribution}. PI-UCB replaces \eqref{eq:crc} with $\lamhat=\inf\{\lambda:\hat R_m(\lambda')+\sqrt{\log(1/\delta)/(2m)}\le\alpha\ \forall\lambda'\ge\lambda\}$.
@@ -108,7 +111,10 @@ If the bags are i.i.d., then with probability at least $1-\delta$ over the calib
 $\P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\mid O_{1:m}\bigr)\le\alpha$.
 \end{theorem}
 
-The proof follows the risk-controlling prediction set argument of \citet{bates2021distribution} with Hoeffding's inequality \citep{hoeffding1963probability}, applied to $\Lw$ and followed by the domination $\ell\le\Lw$. Tighter concentration bounds can be substituted without other changes.
+\begin{proof}[Proof sketch]
+Let $R(\lambda)=\E\Lw(\lambda)$ and $\lambda^*=\inf\{\lambda:R(\lambda)\le\alpha\}$. The event $\lamhat<\lambda^*$ requires the upper confidence bound to fall below $\alpha<R(\lambda_0)$ at some fixed $\lambda_0<\lambda^*$. By Hoeffding's inequality \citep{hoeffding1963probability}, this has probability at most $\delta$, as in \citet{bates2021distribution}. On the complement, $R(\lamhat)\le\alpha$, and $\ell\le\Lw$ concludes the proof (Appendix~\ref{app:proofs}).
+\end{proof}
+Tighter concentration inequalities, for instance betting-based ones, can be substituted without other changes. When bags are formed from a finite pool and split at random, as in our experiments, Hoeffding's inequality still holds for sampling without replacement \citep[Sec.~6]{hoeffding1963probability}. The guarantee then refers to the finite population of bags, and our PI-UCB experiments illustrate this variant.
 
 \subsection{The price of robustness}
 
@@ -123,19 +129,26 @@ For every bag and every $\lambda$,
 \end{proposition}
 
 \begin{proof}
-Two labelings $\sigma,\sigma'\in\Sigma(N_j)$ assign the majority label to $p_jn_j$ positions each, so they agree on at least $(2p_j-1)n_j$ positions and differ on at most $2(1-p_j)n_j$. Changing the label of one instance changes the covered count by at most one.
+Two labelings $\sigma,\sigma'\in\Sigma(N_j)$ assign the majority label to $p_jn_j$ positions each, so they agree on at least $(2p_j-1)n_j$ positions and differ on at most $2(1-p_j)n_j$. Changing the label of one instance changes the covered count by at most one. If $p_j<1/2$, the bound $\min\{1,\cdot\}=1$ holds trivially. Tightness: let $k^*$ be the majority label, let $A$ be $N_{j,\max}$ instances with $C_i=\{k^*\}$, and let the other instances $i\notin A$ have $C_i=\{\tau_i\}$, where $\tau_i\neq k^*$ and the $\tau_i$ match the minority counts. The labeling $k^*$ on $A$ and $\tau_i$ elsewhere covers every instance. If $p_j\ge1/2$, moving the minority labels onto $|A^c|$ positions of $A$ and $k^*$ onto $A^c$ uncovers $2(1-p_j)n_j$ instances.
 \end{proof}
 
 \begin{corollary}\label{cor:pure}
-If every bag is pure ($p_j=1$), then $\Lw_j=\ell_j$ and PI-CRC coincides with conformal risk control on the true bag miscoverage. Its sets then match those calibrated with instance labels, up to the bag-level rather than instance-level finite-sample correction.
+If every bag is pure ($p_j=1$), then $\Lw_j=\ell_j$ and PI-CRC coincides with conformal risk control on the true bag miscoverage. Its sets approximately match those calibrated with instance labels. The two differ only through finite-sample corrections ($1/(m+1)$ on the average bag loss versus a quantile correction of order $1/(nm+1)$).
 \end{corollary}
 
-Proposition~\ref{prop:purity} explains when the method is efficient. In bags formed from features, such as neighborhoods, clusters or sorted model outputs, labels tend to be homogeneous and the price of robustness is small. In large random bags, $p_j$ approaches the largest class prior, and worst-case coverage becomes uninformative unless the sets are large. This is not a weakness of the method, because Theorem~\ref{thm:sharp} shows that no assumption-free method can do better. It also suggests an \emph{aggregation design}. A custodian who must release counts over bags of a given size, for instance to meet a $k$-anonymity requirement, keeps a model calibratable by forming bags of instances with the same predicted class. Section~\ref{sec:exp} evaluates this design.
+Proposition~\ref{prop:purity} explains when the method is efficient. In bags formed from features, such as neighborhoods, clusters or sorted model outputs, labels tend to be homogeneous and the price of robustness is small. In large random bags, $p_j$ approaches the largest class prior, and worst-case coverage becomes uninformative unless the sets are large. Theorem~\ref{thm:sharp} shows that this cost is intrinsic to robustness against arbitrary bag formation. Weaker guarantees require extra assumptions, either the mixture assumption or the sensitivity model of Section~\ref{sec:budget}. The bound also informs \emph{aggregation design}. A custodian who releases counts over bags of a fixed size keeps a model calibratable by grouping instances with the same predicted class. Section~\ref{sec:exp} shows that, for a public model, such counts reveal little about individual labels beyond what the model already predicts.
 
-\begin{remark}[Class-conditional coverage]
-Coverage for class $k$ admits an even simpler worst case. Placing label $k$ on the instances whose sets exclude $k$ shows that at least $\max\{0,N_k-|\{i:k\notin C_i\}|\}$ of the $N_k$ instances of class $k$ are covered, and this bound is attained. Calibrating a per-class threshold with conformal risk control on these losses, over bags with $N_k>0$, yields class-conditional guarantees in the Mondrian style without the mixture assumption.
-\end{remark}
+Appendix~\ref{app:ext} discusses class-conditional coverage and unequal bag sizes.
 
-\begin{remark}[Unequal bag sizes]
-Theorem~\ref{thm:valid} targets a uniformly drawn instance of a uniformly drawn bag. If the test instance is instead drawn uniformly from all instances, its miscoverage is $\E[n\ell]/\E[n]$. Applying conformal risk control to the losses $n_j\Lw_j/n_{\max}\in[0,1]$ at level $\alpha\,\underline n/n_{\max}$, where $n_{\max}$ bounds the bag size and $\underline n\le\E[n]$, controls this quantity at level $\alpha$.
-\end{remark}
+\subsection{A sensitivity model between the extremes}\label{sec:budget}
+
+The worst case allows any labeling consistent with the counts. At the other extreme, pseudo-labeling trusts the most likely labeling $\hat\sigma_j\in\Sigma(N_j)$ under the model, but offers no guarantee. We interpolate with a \emph{budget} $\gamma\in[0,1]$. Assume that the true labeling of each bag differs from $\hat\sigma_j$ in at most $G_j=\lfloor\gamma n_j\rfloor$ positions, and let
+\[
+\underline m_j^{\gamma}=\min_{\substack{\sigma\in\Sigma(N_j)\\ d_H(\sigma,\hat\sigma_j)\le G_j}}\ \sum_i\1\{\sigma_i\in C_{ji}\}.
+\]
+This is a transportation problem with a side constraint. By weak duality, for every $\mu\ge0$,
+$\underline m_j^{\gamma}\ge V_j(\mu)-\mu G_j$, where
+\[
+V_j(\mu)=\min_{\sigma\in\Sigma(N_j)}\sum_i\bigl[\1\{\sigma_i\in C_{ji}\}+\mu\1\{\sigma_i\neq\hat\sigma_{ji}\}\bigr],
+\]
+and each $V_j(\mu)$ is an exact linear assignment over label slots. Taking the maximum over a grid $\mu\in\{0,\tfrac18,\dots,1\}$ gives a valid lower bound that is monotone in $\lambda$. It is exact on 89\% of small random instances checked by enumeration. Conformal risk control on the resulting loss $\Lw^\gamma_j$ (PI-$\gamma$) yields $\P(Y\notin C_{\lamhat})\le\alpha$ whenever the budget assumption holds. With $\gamma=1$ we recover PI-CRC exactly, because $\mu=0$ gives $\underline m_j$. Setting $\gamma=0$ gives a method that, like pseudo-labeling, trusts the model. The budget is a sensitivity parameter in the sense of partial identification: it is not estimable from aggregated data, and coverage should be reported across a range of $\gamma$.

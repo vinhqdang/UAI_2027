@@ -1,0 +1,57 @@
+K= 4 n=  8 zeta=0.0001s maxflow_loop=0.0760s
+K= 4 n= 32 zeta=0.0001s maxflow_loop=0.1117s
+K= 4 n=128 zeta=0.0002s maxflow_loop=0.2646s
+K= 4 n=  6 brute (50 bags)=0.0041s
+K= 6 n=  8 zeta=0.0003s maxflow_loop=0.0846s
+K= 6 n= 32 zeta=0.0004s maxflow_loop=0.1445s
+K= 6 n=128 zeta=0.0005s maxflow_loop=0.3692s
+K= 6 n=  6 brute (50 bags)=0.0078s
+K= 8 n=  8 zeta=0.0014s maxflow_loop=0.0876s
+K= 8 n= 32 zeta=0.0016s maxflow_loop=0.1542s
+K= 8 n=128 zeta=0.0016s maxflow_loop=0.4159s
+K= 8 n=  6 brute (50 bags)=0.0086s
+K=10 n=  8 zeta=0.0092s maxflow_loop=0.0935s
+K=10 n= 32 zeta=0.0104s maxflow_loop=0.1813s
+K=10 n=128 zeta=0.0094s maxflow_loop=0.5683s
+K=10 n=  6 brute (50 bags)=0.0157s
+K=12 n=  8 zeta=0.0470s maxflow_loop=0.1059s
+K=12 n= 32 zeta=0.0410s maxflow_loop=0.2036s
+K=12 n=128 zeta=0.0401s maxflow_loop=0.6308s
+K=12 n=  6 brute (50 bags)=0.0121s
+wrote /home/user/UAI_2027/results/E4_timing.csv
+ K   n       method  bags  seconds  seconds_per_bag
+ 4   8         zeta   200 0.000135     6.769100e-07
+ 4   8 maxflow_loop   200 0.076032     3.801605e-04
+ 4  32         zeta   200 0.000128     6.423250e-07
+ 4  32 maxflow_loop   200 0.111704     5.585202e-04
+ 4 128         zeta   200 0.000223     1.112900e-06
+ 4 128 maxflow_loop   200 0.264635     1.323174e-03
+ 4   6        brute    50 0.004096     8.191520e-05
+ 6   8         zeta   200 0.000330     1.650125e-06
+ 6   8 maxflow_loop   200 0.084587     4.229330e-04
+ 6  32         zeta   200 0.000352     1.760190e-06
+ 6  32 maxflow_loop   200 0.144523     7.226132e-04
+ 6 128         zeta   200 0.000476     2.381075e-06
+ 6 128 maxflow_loop   200 0.369237     1.846187e-03
+ 6   6        brute    50 0.007850     1.569935e-04
+ 8   8         zeta   200 0.001421     7.105835e-06
+ 8   8 maxflow_loop   200 0.087570     4.378508e-04
+ 8  32         zeta   200 0.001570     7.850175e-06
+ 8  32 maxflow_loop   200 0.154208     7.710413e-04
+ 8 128         zeta   200 0.001573     7.865670e-06
+ 8 128 maxflow_loop   200 0.415908     2.079540e-03
+ 8   6        brute    50 0.008598     1.719605e-04
+10   8         zeta   200 0.009240     4.619862e-05
+10   8 maxflow_loop   200 0.093534     4.676710e-04
+10  32         zeta   200 0.010426     5.213206e-05
+10  32 maxflow_loop   200 0.181287     9.064350e-04
+10 128         zeta   200 0.009375     4.687312e-05
+10 128 maxflow_loop   200 0.568272     2.841360e-03
+10   6        brute    50 0.015729     3.145859e-04
+12   8         zeta   200 0.047023     2.351161e-04
+12   8 maxflow_loop   200 0.105904     5.295202e-04
+12  32         zeta   200 0.040954     2.047715e-04
+12  32 maxflow_loop   200 0.203626     1.018129e-03
+12 128         zeta   200 0.040065     2.003238e-04
+12 128 maxflow_loop   200 0.630782     3.153909e-03
+12   6        brute    50 0.012124     2.424827e-04
