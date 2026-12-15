@@ -1,0 +1,80 @@
+[data] pendigits: pool N=6596 K=10 (0.0s)
+[data] synthetic: pool N=12000 K=5 (0.0s)
+[E3] 1200 jobs, reps=100, workers=4
+[E3] wrote /home/user/UAI_2027/results/E3_purity.csv (7200 rows)
+[E3] wrote /home/user/UAI_2027/results/E3_slack.csv (348600 rows)
+[E3] wall time 76.8s; 0.06s per job (4-worker wall per repetition across all settings: 0.77s)
+                                       coverage      size
+dataset   regime n  rho  alpha method                    
+pendigits purity 16 0.00 0.1   mixreg  0.899266  0.900267
+                               oracle  0.900510  0.901502
+                               pi_crc  1.000000  9.835783
+                               pi_ucb  1.000000  9.963987
+                               pseudo  0.900385  0.901374
+                               soft    0.900100  0.901089
+                    0.25 0.1   mixreg  0.900055  0.900995
+                               oracle  0.899542  0.900446
+                               pi_crc  1.000000  9.772057
+                               pi_ucb  1.000000  9.950388
+                               pseudo  0.899396  0.900300
+                               soft    0.899081  0.899985
+                    0.50 0.1   mixreg  0.898856  0.899812
+                               oracle  0.899627  0.900573
+                               pi_crc  1.000000  9.619593
+                               pi_ucb  1.000000  9.923416
+                               pseudo  0.899536  0.900482
+                               soft    0.899293  0.900240
+                    0.75 0.1   mixreg  0.900859  0.901805
+                               oracle  0.901487  0.902430
+                               pi_crc  1.000000  8.888410
+                               pi_ucb  1.000000  9.822360
+                               pseudo  0.901447  0.902391
+                               soft    0.901168  0.902109
+                    0.90 0.1   mixreg  0.900410  0.901387
+                               oracle  0.900661  0.901635
+                               pi_crc  0.998061  3.327976
+                               pi_ucb  1.000000  9.436532
+                               pseudo  0.900658  0.901632
+                               soft    0.900394  0.901365
+                    1.00 0.1   mixreg  0.900765  0.901738
+                               oracle  0.901001  0.901978
+                               pi_crc  0.913777  0.915049
+                               pi_ucb  0.983735  0.999160
+                               pseudo  0.901001  0.901978
+                               soft    0.900752  0.901726
+synthetic purity 16 0.00 0.1   mixreg  0.899093  0.901437
+                               oracle  0.899745  0.902118
+                               pi_crc  1.000000  4.873680
+                               pi_ucb  1.000000  4.948637
+                               pseudo  0.899013  0.901348
+                               soft    0.899030  0.901370
+                    0.25 0.1   mixreg  0.900070  0.902380
+                               oracle  0.899748  0.902080
+                               pi_crc  1.000000  4.822378
+                               pi_ucb  1.000000  4.928770
+                               pseudo  0.899367  0.901672
+                               soft    0.899355  0.901658
+                    0.50 0.1   mixreg  0.898658  0.901028
+                               oracle  0.899128  0.901528
+                               pi_crc  1.000000  4.701127
+                               pi_ucb  1.000000  4.887908
+                               pseudo  0.898815  0.901198
+                               soft    0.898780  0.901163
+                    0.75 0.1   mixreg  0.898612  0.900880
+                               oracle  0.898972  0.901287
+                               pi_crc  1.000000  4.240477
+                               pi_ucb  1.000000  4.740162
+                               pseudo  0.898812  0.901118
+                               soft    0.898747  0.901052
+                    0.90 0.1   mixreg  0.900385  0.902763
+                               oracle  0.900392  0.902762
+                               pi_crc  0.997062  1.530482
+                               pi_ucb  1.000000  4.058972
+                               pseudo  0.900310  0.902675
+                               soft    0.900265  0.902630
+                    1.00 0.1   mixreg  0.900890  0.903227
+                               oracle  0.901012  0.903358
+                               pi_crc  0.906978  0.909542
+                               pi_ucb  0.960120  0.968907
+                               pseudo  0.901012  0.903358
+                               soft    0.900992  0.903338

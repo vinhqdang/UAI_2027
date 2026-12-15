@@ -1,0 +1,49 @@
+\section{Experiments}\label{sec:exp}
+
+We ask three questions. (i) Do PI-CRC and PI-UCB attain their guarantees for every bag-formation mechanism, and do existing alternatives? (ii) How large is the price of robustness, and does it follow Proposition~\ref{prop:purity}? (iii) Does aggregating by predicted class make a model calibratable? Code to reproduce all results is provided as supplementary material.
+
+\subsection{Setup}
+
+\paragraph{Data and models.}
+We use four OpenML benchmarks \citep{vanschoren2014openml} and one synthetic task: Satimage ($K{=}6$), Pendigits ($K{=}10$), Covertype ($K{=}7$, a stratified subsample of 40{,}000 instances), Fashion-MNIST \citep[$K{=}10$]{xiao2017fashion}, and a 10-dimensional Gaussian mixture with $K{=}5$. Each dataset is split into a 40\% training set and a 60\% pool. A gradient-boosted tree ensemble (a one-hidden-layer MLP for Fashion-MNIST) is trained on the training set. All methods use the score $s(x,y)=1-\hat p(y\mid x)$ \citep{sadinle2019least}. To stress-test methods that trust the model, we also train \emph{weak} classifiers on only 500 instances.
+
+\paragraph{Bag formation.}
+The pool is partitioned into bags of size $n$ (default $n=8$) under four regimes:
+\emph{Random} bags are random subsets, so the mixture assumption holds.
+\emph{Cluster} bags are consecutive runs of instances ordered by $k$-means cluster and then by the first principal component. These are feature-defined groups, as in geographic or demographic aggregation.
+\emph{Pred.-class} bags group instances sorted by the model's predicted class and confidence, which is the aggregation design suggested in Section~\ref{sec:method}.
+\emph{Purity}$(\rho)$ bags are obtained by sorting on the true label with probability $\rho$ and on a random key otherwise, which interpolates between random and pure bags.
+In each repetition, bags are re-formed and randomly split in half into calibration and test bags, which satisfies Assumption~\ref{ass:exch}. Calibration methods see only features and counts. Coverage is evaluated with the hidden test labels. We use $\alpha=0.1$, $\delta=0.1$ and 100 repetitions.
+
+\paragraph{Baselines.}
+\emph{Oracle} is split conformal prediction with the instance labels of all calibration instances, a reference that is unavailable in practice.
+\emph{Pseudo-label} assigns maximum-likelihood labels within each bag subject to the counts, via linear assignment, and then runs split conformal prediction.
+\emph{Soft-label} rescales $\hat p$ within each bag to match the counts with Sinkhorn iterations \citep{cuturi2013sinkhorn} and selects the smallest threshold whose expected coverage under these soft labels reaches $1-\alpha$.
+\emph{Mixture regression} follows the identification strategy of CP-LLP \citep{oliveira2026class}. It regresses the bag frequencies of $\{k\in C_\lambda(X)\}$ on the bag proportions to estimate $\P(k\in C_\lambda(X)\mid Y=k)$, and calibrates a single threshold on the implied marginal coverage. This is our re-implementation of the identification idea for marginal coverage, not the authors' class-conditional PAC procedure.
+
+\input{tables/tab_main}
+
+\subsection{Results}
+
+\paragraph{Validity.}
+Table~\ref{tab:main} reports the main results. PI-CRC and PI-UCB meet the target in all 15 dataset--regime combinations. PI-UCB, which has a high-probability guarantee, covered at least 90\% of test instances in every one of the 1{,}500 runs. The baselines behave as the identification analysis predicts. Mixture regression is accurate on random bags, where its assumption holds. On cluster bags its coverage drops to 0.73--0.88, and on predicted-class bags to 0.61--0.88: in these bags the instances of a class differ systematically between bags, so the regression attributes set membership to the wrong classes. Pseudo- and soft-labeling are accurate when the model is strong, because model-based labels then nearly match the truth. They have no guarantee, however, and under-cover on Covertype (pseudo-labeling: 0.84--0.89) and on cluster bags of Satimage and Fashion-MNIST. With weak models (Table~\ref{tab:weak}), pseudo-labeling falls to 0.81--0.90 and soft-labeling to 0.82--0.91, while PI-CRC stays above 0.97 throughout.
+
+\input{tables/tab_weak}
+
+\paragraph{The price of robustness.}
+Robustness is not free, and its cost depends on how bags are formed, exactly as Proposition~\ref{prop:purity} predicts. On predicted-class bags, PI-CRC sets are as small as the oracle's on Pendigits and Synthetic, 5\% larger on Satimage, and 29--43\% larger on Fashion-MNIST and Covertype, where the model is less accurate and bags are therefore less pure. On cluster bags, sets are 1.5--3.8 times the oracle's size. On random bags of eight instances, the worst case is nearly uninformative for $K=10$, and the sets contain almost all labels. By Theorem~\ref{thm:sharp}, this is a property of the data and not of the method: no assumption-free procedure can certify coverage of smaller sets from such bags.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_purity.pdf}
+\caption{Left: set size against the purity parameter $\rho$ at $n=16$ (solid: Pendigits, dotted: Synthetic). Right: worst-case slack $\Lw_j-\ell_j$ at a fixed threshold against bag impurity $1-p_j$, over 3 datasets, 6 bag regimes and $n\in\{8,16\}$, with the bound of Proposition~\ref{prop:purity}.}
+\label{fig:purity}
+\end{figure}
+
+Figure~\ref{fig:purity} makes the dependence explicit. The right panel evaluates $\Lw_j-\ell_j$ at the instance-label conformal threshold for 177{,}012 bags. The bound $\min\{1,2(1-p_j)\}$ is never violated. For every value of $p_j$ that occurs, the largest observed slack equals the bound exactly, so Proposition~\ref{prop:purity} cannot be improved as a function of purity alone. The left panel shows that set sizes collapse to the oracle's once bags are nearly pure ($\rho\ge0.9$).
+
+\paragraph{Bag size.}
+NSWEEP-PLACEHOLDER
+
+\paragraph{Computation.}
+TIMING-PLACEHOLDER

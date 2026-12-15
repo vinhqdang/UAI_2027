@@ -1,0 +1,100 @@
+[data] satimage: pool N=3858 K=6 (0.0s)
+[data] pendigits: pool N=6596 K=10 (0.0s)
+[data] covertype: pool N=24000 K=7 (0.0s)
+[data] fashion: pool N=42000 K=10 (1.4s)
+[data] synthetic: pool N=12000 K=5 (0.0s)
+[E1] 1500 jobs, reps=100, workers=4
+[E1] wrote /home/user/UAI_2027/results/E1_main.csv (9000 rows)
+[E1] wall time 615.4s; 0.41s per job (4-worker wall per repetition across all settings: 6.15s)
+                                        coverage      size
+dataset   regime    n rho alpha method                    
+covertype cluster   8 NaN 0.1   mixreg  0.733197  0.931046
+                                oracle  0.900406  1.369141
+                                pi_crc  0.982416  2.097621
+                                pi_ucb  0.989088  2.297499
+                                pseudo  0.859364  1.223858
+                                soft    0.917716  1.451762
+          predclass 8 NaN 0.1   mixreg  0.606202  0.718897
+                                oracle  0.899990  1.367380
+                                pi_crc  0.975662  1.964763
+                                pi_ucb  0.983622  2.122057
+                                pseudo  0.888388  1.320515
+                                soft    0.904062  1.384268
+          random    8 NaN 0.1   mixreg  0.900072  1.369353
+                                oracle  0.900413  1.369066
+                                pi_crc  0.997232  4.123351
+                                pi_ucb  0.997777  4.945597
+                                pseudo  0.842999  1.180599
+                                soft    0.947255  1.620713
+fashion   cluster   8 NaN 0.1   mixreg  0.802689  0.847758
+                                oracle  0.899949  1.027574
+                                pi_crc  0.999527  3.962890
+                                pi_ucb  0.999803  4.949869
+                                pseudo  0.880340  0.980637
+                                soft    0.902528  1.035013
+          predclass 8 NaN 0.1   mixreg  0.772023  0.805412
+                                oracle  0.901035  1.028870
+                                pi_crc  0.965389  1.333112
+                                pi_ucb  0.990833  1.853594
+                                pseudo  0.896360  1.016392
+                                soft    0.900832  1.028294
+          random    8 NaN 0.1   mixreg  0.899841  1.027598
+                                oracle  0.900126  1.028197
+                                pi_crc  1.000000  9.724725
+                                pi_ucb  1.000000  9.795915
+                                pseudo  0.894497  1.013771
+                                soft    0.908859  1.053649
+pendigits cluster   8 NaN 0.1   mixreg  0.877260  0.878119
+                                oracle  0.899727  0.900634
+                                pi_crc  0.999560  2.820404
+                                pi_ucb  0.999997  6.394454
+                                pseudo  0.899563  0.900470
+                                soft    0.899472  0.900379
+          predclass 8 NaN 0.1   mixreg  0.881411  0.882318
+                                oracle  0.899062  0.900076
+                                pi_crc  0.903805  0.904897
+                                pi_ucb  0.954730  0.958337
+                                pseudo  0.899059  0.900070
+                                soft    0.898720  0.899727
+          random    8 NaN 0.1   mixreg  0.900185  0.901132
+                                oracle  0.900419  0.901365
+                                pi_crc  1.000000  9.755267
+                                pi_ucb  1.000000  9.891699
+                                pseudo  0.900373  0.901320
+                                soft    0.900118  0.901059
+satimage  cluster   8 NaN 0.1   mixreg  0.811271  0.846447
+                                oracle  0.900270  0.983024
+                                pi_crc  0.998989  2.707370
+                                pi_ucb  1.000000  4.637287
+                                pseudo  0.884222  0.954030
+                                soft    0.886188  0.957578
+          predclass 8 NaN 0.1   mixreg  0.789030  0.817930
+                                oracle  0.897676  0.979476
+                                pi_crc  0.914839  1.027946
+                                pi_ucb  0.997801  2.442090
+                                pseudo  0.896893  0.978013
+                                soft    0.896924  0.978076
+          random    8 NaN 0.1   mixreg  0.900410  0.984901
+                                oracle  0.900752  0.984040
+                                pi_crc  1.000000  5.842671
+                                pi_ucb  1.000000  5.958537
+                                pseudo  0.893745  0.971540
+                                soft    0.894388  0.972624
+synthetic cluster   8 NaN 0.1   mixreg  0.875945  0.877857
+                                oracle  0.901215  0.903647
+                                pi_crc  0.999620  1.605173
+                                pi_ucb  0.999970  2.850207
+                                pseudo  0.900003  0.902377
+                                soft    0.900118  0.902497
+          predclass 8 NaN 0.1   mixreg  0.873922  0.875710
+                                oracle  0.898713  0.901005
+                                pi_crc  0.900930  0.903292
+                                pi_ucb  0.939243  0.944190
+                                pseudo  0.898708  0.901000
+                                soft    0.898692  0.900983
+          random    8 NaN 0.1   mixreg  0.899407  0.901760
+                                oracle  0.899882  0.902258
+                                pi_crc  1.000000  4.840307
+                                pi_ucb  1.000000  4.909453
+                                pseudo  0.899550  0.901918
+                                soft    0.899545  0.901915

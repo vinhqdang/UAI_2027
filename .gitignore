@@ -221,3 +221,17 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Cached OpenML downloads and trained-model probabilities
+data_cache/
+results/smoke/
+results/E3_slack.csv
+results/slack_fixed.csv
+results/ALLDONE
+paper/*.aux
+paper/*.log
+paper/*.bbl
+paper/*.blg
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.out

@@ -1,0 +1,56 @@
+\section{Proofs}\label{app:proofs}
+
+\subsection{Proof of Proposition~\ref{prop:hall}}
+
+Fix sets $C_1,\dots,C_n$ and counts $N$ with $\sum_kN_k=n$. For a labeling $\sigma\in\Sigma(N)$ let $u(\sigma)=|\{i:\sigma_i\notin C_i\}|$ be its number of uncovered instances, so that $\underline m=n-\max_\sigma u(\sigma)$.
+
+\emph{Reduction to a flow.} Build a network with a source $a$, a node for each instance $i$, a node for each label $k$, and a sink $b$. Add arcs $a\to i$ with capacity $1$, arcs $i\to k$ with infinite capacity whenever $k\notin C_i$, and arcs $k\to b$ with capacity $N_k$. An integral flow is a partial assignment of instances to labels in which every assigned instance is uncovered and label $k$ is used at most $N_k$ times. Every labeling $\sigma\in\Sigma(N)$ induces such a flow of value $u(\sigma)$, obtained by keeping its uncovered instances. Conversely, any integral flow of value $v$ extends to a full labeling in $\Sigma(N)$: the $n-v$ unassigned instances receive the $n-v$ unused label slots in any order, and the resulting labeling has $u\ge v$. Hence $\max_\sigma u(\sigma)$ equals the maximum flow value, by the integrality of maximum flows.
+
+\emph{Minimum cut.} Every finite cut is determined by the set $U$ of labels whose sink arcs are \emph{not} cut. For each $k\notin U$ we pay $N_k$. Every instance with an arc into $U$ must then have its source arc cut, otherwise an infinite arc crosses the cut. This costs one per instance $i$ with $C_i^c\cap U\neq\emptyset$, that is, with $U\not\subseteq C_i$. The cheapest cut for a given $U$ cuts no other source arcs. By the max-flow/min-cut theorem \citep{ford1956maximal},
+\[
+\max_\sigma u(\sigma)=\min_{U\subseteq\cY}\Bigl(N(\cY\setminus U)+|\{i:U\not\subseteq C_i\}|\Bigr),
+\]
+and $\underline m=n-\max_\sigma u(\sigma)=\max_U\bigl(N(U)-|\{i:U\not\subseteq C_i\}|\bigr)$, which is \eqref{eq:hall-min}. The case $U=\emptyset$ shows that the maximum is non-negative.
+
+For \eqref{eq:hall-max}, apply the same argument to the network with arcs $i\to k$ whenever $k\in C_i$. Its maximum flow equals $\overline m$, because a maximum partial assignment of covered instances extends to a full labeling without reducing the number of covered instances. The cut associated with $U$ costs $N(\cY\setminus U)+|\{i:C_i\cap U\neq\emptyset\}|$. \qed
+
+\subsection{Proof of Theorem~\ref{thm:sharp}}
+
+For a fixed $\lambda$, the map $O\mapsto\Sigma(N)$ takes finitely many values and the objective $\sigma\mapsto\sum_i\1\{\sigma_i\in C_\lambda(X_i)\}$ is measurable in $O$ for each $\sigma$. Therefore the lexicographically first minimizer $\sigma^{w}(O)$ and the lexicographically first maximizer $\sigma^{b}(O)$ are measurable functions of $O$.
+
+\emph{Inclusion.} Under any full-data law, the true labeling of each bag belongs to $\Sigma(N)$, so $\Lb(\lambda)\le\ell(\lambda)\le\Lw(\lambda)$ pointwise. Taking expectations, $\E\ell(\lambda)\in[\E_Q\Lb(\lambda),\E_Q\Lw(\lambda)]$, since $\Lb$ and $\Lw$ depend on observables only.
+
+\emph{Attainment.} Draw $O_j\overset{\text{iid}}{\sim}Q$ and independent $\xi_j\sim\mathrm{Bernoulli}(\theta)$. Set the labels of bag $j$ to $\sigma^w(O_j)$ if $\xi_j=1$ and to $\sigma^b(O_j)$ otherwise. The resulting full bags are i.i.d. Their counts equal $N_j$, because both selections lie in $\Sigma(N_j)$, so the observed marginal is exactly $Q$. The miscoverage is $\theta\,\E_Q\Lw(\lambda)+(1-\theta)\,\E_Q\Lb(\lambda)$, which sweeps the whole interval as $\theta$ ranges over $[0,1]$. \qed
+
+\subsection{Proof of Theorem~\ref{thm:valid}}
+
+Let $\Lw_j(\lambda)=1-\underline m_j(\lambda)/n_j$, where $\underline m_j$ is computed from $O_j$ by a fixed rule. Each $\underline m_j$ is a minimum of finitely many functions $\lambda\mapsto\sum_i\1\{\sigma_i\in C_\lambda(X_{ji})\}$. Each of these is non-decreasing and right-continuous, because $\{y:s(x,y)\le\lambda\}$ is right-continuous in $\lambda$. So $\Lw_j$ is non-increasing, right-continuous, bounded by $B=1$, and satisfies $\Lw_j(\lambda_{\max})=0\le\alpha$. Under Assumption~\ref{ass:exch}, the random functions $(\Lw_1,\dots,\Lw_{m+1})$ are exchangeable. These are exactly the conditions of Theorem~1 of \citet{angelopoulos2024conformal}, which yields $\E[\Lw_{m+1}(\lamhat)]\le\alpha$ for $\lamhat$ in \eqref{eq:crc}. Finally, $\lamhat$ is a function of $O_{1:m}$ and $I$ is independent of all bags, so
+\[
+\P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\bigr)=\E\bigl[\ell_{m+1}(\lamhat)\bigr]\le\E\bigl[\Lw_{m+1}(\lamhat)\bigr]\le\alpha. \qquad\qed
+\]
+
+\subsection{Proof of Theorem~\ref{thm:pac}}
+
+Let $R(\lambda)=\E\Lw(\lambda)$. By dominated convergence, $R$ is non-increasing and right-continuous. Let $\lambda^*=\inf\{\lambda:R(\lambda)\le\alpha\}$, so that $R(\lambda^*)\le\alpha$ and $R(\lambda)>\alpha$ for all $\lambda<\lambda^*$. Write $c=\sqrt{\log(1/\delta)/(2m)}$. For any fixed $\lambda_0<\lambda^*$, the event $\lamhat\le\lambda_0$ implies $\hat R_m(\lambda_0)+c\le\alpha<R(\lambda_0)$. By Hoeffding's inequality, this has probability at most $\exp(-2mc^2)=\delta$. The events $\{\lamhat\le\lambda_0\}$ increase to $\{\lamhat<\lambda^*\}$ as $\lambda_0\uparrow\lambda^*$, so $\P(\lamhat<\lambda^*)\le\delta$. On the complementary event, $R(\lamhat)\le R(\lambda^*)\le\alpha$. Since the test bag is independent of the calibration bags, the conditional miscoverage is $\E[\ell_{m+1}(\lamhat)\mid O_{1:m}]\le R(\lamhat)\le\alpha$. \qed
+
+\subsection{Proof of the class-conditional worst case}
+
+Let $D_k=\{i:k\notin C_i\}$. Any labeling in $\Sigma(N)$ places label $k$ on $N_k$ instances, and at most $|D_k|$ of them lie in $D_k$, so at least $N_k-|D_k|$ instances of class $k$ are covered. Conversely, place label $k$ on $\min\{N_k,|D_k|\}$ instances of $D_k$ and on arbitrary other instances, then fill the remaining slots arbitrarily. This attains the bound. \qed
+
+\section{Experimental Details}\label{app:exp}
+
+\paragraph{Models.}
+Tabular datasets use \texttt{HistGradientBoostingClassifier} (200 iterations, default parameters). Fashion-MNIST uses \texttt{MLPClassifier} with one hidden layer of 256 units, early stopping and at most 30 epochs. Both are from scikit-learn and are trained on a stratified 40\% split with seed 0. The weak variants use a stratified subsample of 500 training instances. The pool sizes are 3{,}858 (Satimage), 6{,}596 (Pendigits), 24{,}000 (Covertype), 42{,}000 (Fashion-MNIST) and 12{,}000 (Synthetic).
+
+\paragraph{Bag formation.}
+Leftover instances are dropped at random, so that all bags have exactly $n$ instances. For the cluster regime, features are standardized and projected onto at most 50 principal components, and mini-batch $k$-means with $\lfloor N/(4n)\rfloor$ clusters is applied. Instances are ordered by cluster and then by the first principal component, and consecutive runs of $n$ instances form the bags. For the predicted-class regime, instances are ordered by predicted class and then by confidence. In every repetition, the bags are split uniformly at random into equal halves of calibration and test bags.
+
+\paragraph{Threshold search.}
+All losses are monotone in $\lambda$, so every method searches by bisection over the sorted unique values of $\{1-\hat p_k(X_{ji})\}$ together with $\lambda_{\max}=1+10^{-9}$, which yields the full label set. Mixture regression is not guaranteed to be monotone, so for this baseline bisection returns a local solution.
+
+\paragraph{Correctness checks.}
+On 300 random instances with $K\in\{2,\dots,5\}$ and $n\le 6$, the subset-transform formula of Proposition~\ref{prop:hall} agrees with a max-flow computation and with exhaustive enumeration of $\Sigma(N)$, for both the worst and the best case. The true covered count always lies between them.
+
+\section{Additional Results}\label{app:more}
+
+APPENDIX-PLACEHOLDER

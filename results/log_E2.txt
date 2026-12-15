@@ -1,0 +1,3 @@
+[data] pendigits: pool N=6596 K=10 (0.0s)
+[data] synthetic: pool N=12000 K=5 (0.0s)
+[E2] 4200 jobs, reps=100, workers=4

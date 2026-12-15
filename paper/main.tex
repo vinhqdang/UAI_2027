@@ -1,0 +1,64 @@
+\documentclass{uai2027} % for initial submission
+%\documentclass[accepted]{uai2027} % camera-ready version
+
+\usepackage[american]{babel}
+\usepackage{natbib}
+    \bibliographystyle{plainnat}
+    \renewcommand{\bibsection}{\subsubsection*{References}}
+\usepackage{mathtools}
+\usepackage{amssymb}
+\usepackage{amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{multirow}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}{Definition}
+\newtheorem{assumption}{Assumption}
+\theoremstyle{remark}
+\newtheorem{remark}{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\E}{\mathbb{E}}
+\renewcommand{\P}{\mathbb{P}}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\cY}{\mathcal{Y}}
+\newcommand{\cX}{\mathcal{X}}
+\newcommand{\Lw}{\overline{L}}
+\newcommand{\Lb}{\underline{L}}
+\newcommand{\lamhat}{\hat\lambda}
+\DeclareMathOperator*{\argmin}{arg\,min}
+
+\title{Conformal Prediction from Label Proportions:\\Sharp Coverage Guarantees without Instance Labels}
+
+\author[1]{\href{mailto:vinh.dq4@buv.edu.vn?Subject=Your UAI 2027 paper}{Quang-Vinh~Dang}{}}
+\affil[1]{%
+    British University Vietnam\\
+    Hung Yen, Vietnam
+}
+
+\begin{document}
+\maketitle
+
+\input{sections/abstract}
+\input{sections/intro}
+\input{sections/setup}
+\input{sections/related}
+\input{sections/experiments}
+\input{sections/conclusion}
+
+\bibliography{refs}
+
+\newpage
+\onecolumn
+\appendix
+\input{sections/appendix}
+
+\end{document}

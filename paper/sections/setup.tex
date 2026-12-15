@@ -1,0 +1,141 @@
+\section{Problem Setup}\label{sec:setup}
+
+Let $\cY=[K]=\{1,\dots,K\}$ be the label set. A \emph{bag} is a finite collection $Z=(X_i,Y_i)_{i=1}^{n}$ of $n\ge 1$ instances. In the LLP setting we observe the features and the label counts
+\[
+O=\bigl(X_1,\dots,X_n;\;N\bigr),\qquad N_k=\textstyle\sum_{i=1}^n \1\{Y_i=k\},
+\]
+but not the instance labels $Y_i$. We have $m$ calibration bags $Z_1,\dots,Z_m$ (observed as $O_1,\dots,O_m$) and a test bag $Z_{m+1}$, from which a test instance $(X_{m+1,I},Y_{m+1,I})$ is drawn with $I$ uniform on $[n_{m+1}]$. A pretrained score function $s:\cX\times\cY\to\R$, for example $s(x,y)=1-\hat p(y\mid x)$, is fitted on independent data and defines nested candidate sets
+\[
+C_\lambda(x)=\{y\in\cY:\ s(x,y)\le \lambda\}
+\]
+for $\lambda\in\Lambda=[\lambda_{\min},\lambda_{\max}]$, with $C_{\lambda_{\max}}(x)=\cY$. Our goal is to choose $\lamhat$ from $O_{1:m}$ such that
+\begin{equation}\label{eq:goal}
+\P\bigl(Y_{m+1,I}\in C_{\lamhat}(X_{m+1,I})\bigr)\ \ge\ 1-\alpha .
+\end{equation}
+
+\begin{assumption}[Exchangeable bags]\label{ass:exch}
+The full bags $Z_1,\dots,Z_{m+1}$ are exchangeable, and $I$ is independent of them.
+\end{assumption}
+
+Assumption~\ref{ass:exch} is the only assumption we make. Within a bag, features and labels may depend on each other and on the bag in an arbitrary way. Bags may be formed by geography, by clustering on features, by sorting on a model's output, or adversarially, as long as the resulting bags are exchangeable. This holds, for instance, whenever a fixed collection of bags is split at random into calibration and test bags. In contrast, the mixture assumption of \citet{oliveira2026class} requires that $X\mid Y=k$ has the same law in every bag.
+
+\paragraph{Bag miscoverage.}
+For a bag $Z_j$ with $n_j$ instances, its (unobservable) miscoverage at $\lambda$ is
+\[
+\ell_j(\lambda)=\frac1{n_j}\sum_{i=1}^{n_j}\1\{Y_{ji}\notin C_\lambda(X_{ji})\}.
+\]
+Because $I$ is uniform and independent, the miscoverage in \eqref{eq:goal} equals $\E[\ell_{m+1}(\lamhat)]$. With instance labels, split conformal prediction controls this quantity. Without them, $\ell_j$ cannot be computed.
+
+\section{Sharp Worst-Case Coverage}\label{sec:method}
+
+\subsection{The identified set of a bag}
+
+Let $\Sigma(N)=\{\sigma\in\cY^{n}:\sum_i\1\{\sigma_i=k\}=N_k\ \forall k\}$ be the labelings consistent with the counts. The true labeling $(Y_{j1},\dots,Y_{jn_j})$ lies in $\Sigma(N_j)$, and nothing else about it is revealed. Write $C_{ji}=C_\lambda(X_{ji})$ and define
+\begin{align*}
+\underline m_j(\lambda)&=\min_{\sigma\in\Sigma(N_j)}\ \sum_{i=1}^{n_j}\1\{\sigma_i\in C_{ji}\},\\
+\overline m_j(\lambda)&=\max_{\sigma\in\Sigma(N_j)}\ \sum_{i=1}^{n_j}\1\{\sigma_i\in C_{ji}\},
+\end{align*}
+and the worst- and best-case bag losses
+\[
+\Lw_j(\lambda)=1-\underline m_j(\lambda)/n_j,\qquad \Lb_j(\lambda)=1-\overline m_j(\lambda)/n_j .
+\]
+By construction $\Lb_j(\lambda)\le\ell_j(\lambda)\le\Lw_j(\lambda)$, and both bounds are functions of the observed $O_j$ only. Since $C_\lambda$ grows with $\lambda$, $\Lw_j$ is non-increasing, right-continuous and piecewise constant, with $\Lw_j(\lambda_{\max})=0$.
+
+\paragraph{A closed form.}
+Minimizing over $\Sigma(N)$ is an integer transportation problem. Its 0/1 structure yields an explicit formula.
+
+\begin{proposition}[Hall-type formula]\label{prop:hall}
+For any sets $C_1,\dots,C_n\subseteq\cY$ and counts $N$ with $\sum_kN_k=n$, writing $N(U)=\sum_{k\in U}N_k$,
+\begin{align}
+\underline m&=\max_{U\subseteq\cY}\Bigl(N(U)-\bigl|\{i:\ U\not\subseteq C_i\}\bigr|\Bigr),\label{eq:hall-min}\\
+\overline m&=\min_{U\subseteq\cY}\Bigl(N(\cY\setminus U)+\bigl|\{i:\ C_i\cap U\neq\emptyset\}\bigr|\Bigr).\label{eq:hall-max}
+\end{align}
+\end{proposition}
+
+The proof (Appendix~\ref{app:proofs}) casts the largest number of \emph{uncovered} instances as a maximum flow in the bipartite graph that links instance $i$ to label $k$ when $k\notin C_i$, with capacity $N_k$ at label $k$. The max-flow/min-cut theorem \citep{ford1956maximal,gale1957theorem} then gives \eqref{eq:hall-min}. The formula has a direct reading. For every label subset $U$, at least $N(U)$ instances carry a label in $U$. At most $|\{i: U\not\subseteq C_i\}|$ of them can avoid being covered, because an instance whose set contains $U$ is covered whatever label in $U$ it carries. The bound is attained by the best choice of $U$. With $K=2$, \eqref{eq:hall-min}--\eqref{eq:hall-max} reduce to the Duncan--Davis bounds of ecological inference \citep{duncan1953alternative}.
+
+\paragraph{Computation.}
+Encode each set $C_i$ as a $K$-bit mask and let $h_j$ be the histogram of masks in bag $j$. The superset sum $f_j(U)=\sum_{S\supseteq U}h_j(S)=|\{i:U\subseteq C_{ji}\}|$ is a zeta transform, computable in $O(K2^K)$ operations \citep{bjorklund2007fourier}, and $\underline m_j=\max_U\{N_j(U)-n_j+f_j(U)\}$. The cost per bag does not depend on $n_j$ beyond building the histogram, and the transform vectorizes across bags. The best case uses the analogous subset-sum transform. For large $K$, any max-flow solver computes $\underline m_j$ in polynomial time.
+
+\begin{theorem}[Sharpness]\label{thm:sharp}
+Let the observed bags $O_1,O_2,\dots$ be i.i.d.\ with law $Q$ and fix $\lambda$. For any full-data law with i.i.d.\ bags whose observed marginal is $Q$, the miscoverage $\E\ell(\lambda)$ lies in $[\E_Q\Lb(\lambda),\E_Q\Lw(\lambda)]$. Conversely, every value in this interval is the miscoverage under some such law.
+\end{theorem}
+
+Theorem~\ref{thm:sharp} says that $\E\Lw(\lambda)$ is the \emph{least} upper bound on miscoverage that can be certified from aggregated data without assumptions on bag formation. Any procedure that certifies coverage $1-\alpha$ at a fixed $\lambda$ under all such laws must therefore have $\E_Q\Lw(\lambda)\le\alpha$. The proof labels each bag by a measurable selection of the minimizing (or maximizing) labeling and mixes the two constructions.
+
+\subsection{Calibration with the worst-case loss}
+
+Our method, \emph{partial-identification conformal prediction} (PI-CP), applies conformal risk control \citep{angelopoulos2024conformal} to the observable surrogate $\Lw_j$ (Algorithm~\ref{alg:picp}). Let $\hat R_m(\lambda)=\frac1m\sum_{j=1}^m\Lw_j(\lambda)$ and
+\begin{equation}\label{eq:crc}
+\lamhat=\inf\Bigl\{\lambda\in\Lambda:\ \tfrac{m}{m+1}\hat R_m(\lambda)+\tfrac{1}{m+1}\le\alpha\Bigr\}.
+\end{equation}
+
+\begin{algorithm}[t]
+\caption{PI-CP (calibration)}\label{alg:picp}
+\begin{algorithmic}[1]
+\Require bags $O_j=(X_{j1:n_j},N_j)$, $j\le m$; score $s$; level $\alpha$ (and $\delta$ for PI-UCB)
+\State candidate thresholds $\Lambda_m\gets$ sorted unique $\{s(X_{ji},k)\}\cup\{\lambda_{\max}\}$
+\Function{Risk}{$\lambda$}
+  \State masks $C_{ji}\gets\{k: s(X_{ji},k)\le\lambda\}$
+  \State $\underline m_j\gets\max_U\{N_j(U)-n_j+f_j(U)\}$ \Comment{zeta transform}
+  \State \Return $\frac1m\sum_j(1-\underline m_j/n_j)$
+\EndFunction
+\State bisection on $\Lambda_m$ for the smallest $\lambda$ with
+\Statex \hspace{1em} $\frac{m}{m+1}\textsc{Risk}(\lambda)+\frac1{m+1}\le\alpha$ \quad(PI-CRC)
+\Statex \hspace{1em} or $\textsc{Risk}(\lambda)+\sqrt{\log(1/\delta)/(2m)}\le\alpha$ \quad(PI-UCB)
+\State \Return $\lamhat$; predict $C_{\lamhat}(x)$
+\end{algorithmic}
+\end{algorithm}
+
+\begin{theorem}[Marginal validity]\label{thm:valid}
+Under Assumption~\ref{ass:exch}, PI-CRC satisfies
+\[
+\P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\bigr)\ \le\ \E\bigl[\Lw_{m+1}(\lamhat)\bigr]\ \le\ \alpha .
+\]
+\end{theorem}
+
+\begin{proof}[Proof sketch]
+The losses $\Lw_1,\dots,\Lw_{m+1}$ are fixed functions of $O_1,\dots,O_{m+1}$, so they are exchangeable random functions taking values in $[0,1]$. They are non-increasing and right-continuous, with $\Lw_j(\lambda_{\max})=0\le\alpha$. The conformal risk control theorem \citep[Thm.~1]{angelopoulos2024conformal} therefore gives $\E[\Lw_{m+1}(\lamhat)]\le\alpha$. Since $\lamhat$ is independent of $I$ and $\ell_{m+1}\le\Lw_{m+1}$ pointwise, the miscoverage equals $\E[\ell_{m+1}(\lamhat)]\le\E[\Lw_{m+1}(\lamhat)]$.
+\end{proof}
+
+Note that $\Lw_{m+1}$ never has to be computed. The argument only needs it to be the same function of the test bag that is applied to the calibration bags. The guarantee is marginal over calibration and test data. Theorem~\ref{thm:sharp} shows that the intermediate quantity $\E[\Lw_{m+1}(\lamhat)]$ is exactly what nature can force on us. If the data custodian labels each bag adversarially, the first inequality becomes an equality.
+
+\paragraph{High-probability version.}
+When the calibration set is reused for many predictions, a training-conditional guarantee is preferable \citep{vovk2012conditional,bates2021distribution}. PI-UCB replaces \eqref{eq:crc} with $\lamhat=\inf\{\lambda:\hat R_m(\lambda')+\sqrt{\log(1/\delta)/(2m)}\le\alpha\ \forall\lambda'\ge\lambda\}$.
+
+\begin{theorem}[PAC validity]\label{thm:pac}
+If the bags are i.i.d., then with probability at least $1-\delta$ over the calibration bags,
+$\P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\mid O_{1:m}\bigr)\le\alpha$.
+\end{theorem}
+
+The proof follows the risk-controlling prediction set argument of \citet{bates2021distribution} with Hoeffding's inequality \citep{hoeffding1963probability}, applied to $\Lw$ and followed by the domination $\ell\le\Lw$. Tighter concentration bounds can be substituted without other changes.
+
+\subsection{The price of robustness}
+
+How much does robustness cost? The next result bounds the gap between the certified and the true bag miscoverage by the \emph{impurity} of the bag. Let $p_j=\max_kN_{jk}/n_j$ be the share of the majority label in bag $j$.
+
+\begin{proposition}[Impurity bound]\label{prop:purity}
+For every bag and every $\lambda$,
+\begin{align*}
+0\ \le\ \Lw_j(\lambda)-\ell_j(\lambda)\ &\le\ \Lw_j(\lambda)-\Lb_j(\lambda)\\
+&\le\ \min\{1,\ 2(1-p_j)\}.
+\end{align*}
+\end{proposition}
+
+\begin{proof}
+Two labelings $\sigma,\sigma'\in\Sigma(N_j)$ assign the majority label to $p_jn_j$ positions each, so they agree on at least $(2p_j-1)n_j$ positions and differ on at most $2(1-p_j)n_j$. Changing the label of one instance changes the covered count by at most one.
+\end{proof}
+
+\begin{corollary}\label{cor:pure}
+If every bag is pure ($p_j=1$), then $\Lw_j=\ell_j$ and PI-CRC coincides with conformal risk control on the true bag miscoverage. Its sets then match those calibrated with instance labels, up to the bag-level rather than instance-level finite-sample correction.
+\end{corollary}
+
+Proposition~\ref{prop:purity} explains when the method is efficient. In bags formed from features, such as neighborhoods, clusters or sorted model outputs, labels tend to be homogeneous and the price of robustness is small. In large random bags, $p_j$ approaches the largest class prior, and worst-case coverage becomes uninformative unless the sets are large. This is not a weakness of the method, because Theorem~\ref{thm:sharp} shows that no assumption-free method can do better. It also suggests an \emph{aggregation design}. A custodian who must release counts over bags of a given size, for instance to meet a $k$-anonymity requirement, keeps a model calibratable by forming bags of instances with the same predicted class. Section~\ref{sec:exp} evaluates this design.
+
+\begin{remark}[Class-conditional coverage]
+Coverage for class $k$ admits an even simpler worst case. Placing label $k$ on the instances whose sets exclude $k$ shows that at least $\max\{0,N_k-|\{i:k\notin C_i\}|\}$ of the $N_k$ instances of class $k$ are covered, and this bound is attained. Calibrating a per-class threshold with conformal risk control on these losses, over bags with $N_k>0$, yields class-conditional guarantees in the Mondrian style without the mixture assumption.
+\end{remark}
+
+\begin{remark}[Unequal bag sizes]
+Theorem~\ref{thm:valid} targets a uniformly drawn instance of a uniformly drawn bag. If the test instance is instead drawn uniformly from all instances, its miscoverage is $\E[n\ell]/\E[n]$. Applying conformal risk control to the losses $n_j\Lw_j/n_{\max}\in[0,1]$ at level $\alpha\,\underline n/n_{\max}$, where $n_{\max}$ bounds the bag size and $\underline n\le\E[n]$, controls this quantity at level $\alpha$.
+\end{remark}
