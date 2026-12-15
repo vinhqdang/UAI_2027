@@ -71,7 +71,7 @@ The certificate can thus be optimistic by a term of order $(n-1)/(M-1)$, the sam
 
 \subsection{Adaptive calibration}
 
-We now have two lower bounds on the coverage of $C_\lambda$ that are averages over bags: the worst-case certificate $H_j(\lambda)=1-\Lw_j(\lambda)$, valid under Assumption~\ref{ass:exch}, and the moment certificate $W_{\theta,j}(\lambda)$, valid under Assumption~\ref{ass:sample}. Neither dominates. Algorithm~\ref{alg:adaptive} turns either certificate into a threshold, and the adaptive method keeps the better of the two. It has three ingredients.
+We now have two lower bounds on the coverage of $C_\lambda$ that are averages over bags: the worst-case certificate $H_j(\lambda)=1-\Lw_j(\lambda)$, valid under Assumption~\ref{ass:exch}, and the moment certificate $W_{\theta,j}(\lambda)$, valid under Assumption~\ref{ass:sample}. Neither dominates. Algorithm~\ref{alg:adaptive} turns either certificate into a threshold, and the adaptive method returns the smaller of the two thresholds. It has three ingredients.
 
 \emph{Cross-fitting.} The bags are split into two folds. The parameters $\hat\theta(\lambda)$ are estimated on one fold by plugging the empirical moments \eqref{eq:moments} into the minimizer of the slack, with $t_k$ shrunk towards its value for homogeneous bags and clipped to $[1/20,20]$ (Appendix~\ref{app:impl}), and the certificate is evaluated on the other fold.
 
@@ -105,7 +105,7 @@ We now have two lower bounds on the coverage of $C_\lambda$ that are averages ov
 \end{algorithm}
 
 \begin{theorem}[Validity of certified calibration]\label{thm:adaptive}
-Consider the single-split version of \textsc{Select}: the grid, $\hat\theta$ and the envelope are computed from bags that are independent of the $m_2$ bags on which $V$ is evaluated, and $\widehat{\mathrm{se}}=\hat\sigma_V/\sqrt{m_2}$. Under Assumption~\ref{ass:sample}, the thresholds of SC-CP and AC-CP satisfy
+Consider the single-split version of \textsc{Select}: the grid, $\hat\theta$ and the envelope are computed from bags that are independent of the $m_2$ bags on which $V$ is evaluated, and $\widehat{\mathrm{se}}=\hat\sigma_V/\sqrt{m_2}$. Under Assumption~\ref{ass:sample}, and if the variance of $V_j(\lambda)$ is bounded away from zero, the thresholds of SC-CP and AC-CP satisfy
 \[
 \liminf_{m_2\to\infty}\ \P\Bigl(\P\bigl(Y\in C_{\lamhat}(X)\mid O_{1:m}\bigr)\ge1-\alpha\Bigr)\ \ge\ 1-\delta .
 \]
