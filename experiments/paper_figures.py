@@ -1,6 +1,9 @@
 """Figures and tables used in the manuscript (reads results/*.csv)."""
 
+import argparse
+import io
 import os
+import sys
 
 import matplotlib
 
@@ -8,6 +11,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
+from matplotlib import ticker  # noqa: E402
+from matplotlib.lines import Line2D  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RES = os.path.join(ROOT, "results")
@@ -30,7 +35,7 @@ NAME = {"oracle": "Oracle (labels)", "pi_crc": "PI-CRC (ours)", "pi_ucb": "PI-UC
 DSN = {"satimage": "Satimage", "pendigits": "Pendigits", "covertype": "Covertype",
        "fashion": "Fashion-MNIST", "synthetic": "Synthetic", "satimage_weak": "Satimage",
        "covertype_weak": "Covertype", "fashion_weak": "Fashion-MNIST"}
-REG = {"random": "Random", "cluster": "Cluster", "predclass": "Pred.-class"}
+REG = {"random": "Random", "group": "Group sample", "cluster": "Cluster", "predclass": "Pred.-class"}
 ORDER = ["pseudo", "soft", "mixreg", "pi_crc", "pi_ucb"]
 
 
@@ -272,6 +277,253 @@ def extra_main():
         leakage_table(lk, os.path.join(TAB, "tab_leakage.tex"))
 
 
+SAMP_NAME = {"oracle": "Oracle", "lab_crc": "Labeled (mean)", "lab_ucb": "Labeled", "sm_crc": "SC-CP (mean)",
+             "sm_ucb": "SC-CP", "ad_crc": "AC-CP (mean)", "ad_ucb": "AC-CP", "pi_crc": "PI-CRC",
+             "pi_ucb": "PI-UCB", "mixreg": "Mix.-reg.", "pseudo": "Pseudo", "soft": "Soft"}
+SAMP_COL = {"oracle": "#000000", "lab_ucb": "#888888", "mixreg": "#009E73", "pi_crc": "#D55E00",
+            "pi_ucb": "#E69F00", "sm_ucb": "#0072B2", "ad_ucb": "#CC79A7"}
+SAMP_REGS = ["random", "group", "cluster", "predclass"]
+TAB_METHODS = ["oracle", "lab_ucb", "mixreg", "pi_crc", "sm_ucb", "ad_ucb"]
+TAB_BOLD = ["mixreg", "pi_crc", "sm_ucb", "ad_ucb"]
+VIOL_METHODS = ["lab_ucb", "sm_ucb", "ad_ucb", "pi_ucb", "lab_crc", "ad_crc", "pi_crc", "mixreg", "pseudo"]
+MSWEEP_LINES = ["lab_ucb", "sm_ucb", "ad_ucb", "pi_ucb", "mixreg"]
+NSWEEP_LINES = ["oracle", "lab_ucb", "mixreg", "pi_crc", "sm_ucb", "ad_ucb"]
+MSWEEP_LS = {"fashion": "-", "covertype": ":"}
+THR = 0.895       # red threshold for mean coverage (table)
+TARGET = 0.9      # 1 - alpha
+
+
+def _read_partial(path):
+    """Read a CSV that may still be being written: drop an unterminated last line, return None if no rows."""
+    if not os.path.exists(path):
+        return None
+    with open(path) as f:
+        text = f.read()
+    if not text.endswith("\n"):
+        text = text[: text.rfind("\n") + 1] if "\n" in text else ""
+    if len(text.strip()) == 0:
+        return None
+    try:
+        df = pd.read_csv(io.StringIO(text))
+    except (pd.errors.ParserError, pd.errors.EmptyDataError):
+        return None
+    df = df.dropna(subset=["coverage", "size"])
+    return df if len(df) else None
+
+
+def _ds_order(df):
+    return [d for d in DSN if d in set(df.dataset)]
+
+
+def sampling_table(df, path):
+    df = df[df.n == 8]
+    g = df.groupby(["dataset", "regime", "method"]).agg(
+        cov=("coverage", "mean"), size=("size", "mean")).reset_index()
+    datasets = _ds_order(g)
+    M = TAB_METHODS
+    lines = [r"\begin{tabular}{ll" + "rr" * len(M) + "}", r"\toprule",
+             r" & & " + " & ".join(r"\multicolumn{2}{c}{" + SAMP_NAME[m] + "}" for m in M) + r" \\",
+             "".join(r"\cmidrule(lr){%d-%d}" % (3 + 2 * i, 4 + 2 * i) for i in range(len(M))),
+             r"Data & Bags" + r" & Cov. & Size" * len(M) + r" \\", r"\midrule"]
+    for d in datasets:
+        for k, r in enumerate(SAMP_REGS):
+            vals = {}
+            for m in M:
+                row = g[(g.dataset == d) & (g.regime == r) & (g.method == m)]
+                if not row.empty:
+                    vals[m] = (float(row["cov"].iloc[0]), float(row["size"].iloc[0]))
+            ok = [vals[m][1] for m in TAB_BOLD if m in vals and vals[m][0] >= THR]
+            best = min(ok) if ok else None
+            cells = []
+            for m in M:
+                if m not in vals:
+                    cells += ["--", "--"]
+                    continue
+                c, s = vals[m]
+                cs = f"{c:.3f}"
+                if c < THR:
+                    cs = r"\textcolor{red}{" + cs + "}"
+                ss = f"{s:.2f}"
+                if best is not None and m in TAB_BOLD and c >= THR and s == best:
+                    ss = r"\textbf{" + ss + "}"
+                cells += [cs, ss]
+            dn = (r"\multirow{4}{*}{" + DSN[d] + "}") if k == 0 else ""
+            lines.append(dn + " & " + REG[r] + " & " + " & ".join(cells) + r" \\")
+        lines.append(r"\midrule" if d != datasets[-1] else r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def violation_table(df, path):
+    df = df[df.n == 8]
+    lines = [r"\begin{tabular}{l" + "r" * len(VIOL_METHODS) + "}", r"\toprule",
+             r"Bags & " + " & ".join(SAMP_NAME[m] for m in VIOL_METHODS) + r" \\", r"\midrule"]
+    for r in SAMP_REGS:
+        cells = []
+        for m in VIOL_METHODS:
+            sub = df[(df.regime == r) & (df.method == m)]
+            if sub.empty:
+                cells.append("--")
+                continue
+            rate = (sub.coverage < TARGET - 1e-9).mean()
+            cells.append(str(int(np.floor(100 * rate + 0.5))) + r"\%")
+        lines.append(REG[r] + " & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def _log_y(ax):
+    ax.set_yscale("log")
+    ax.yaxis.set_major_locator(ticker.LogLocator(base=10, subs=(1.0, 2.0, 5.0)))
+    ax.yaxis.set_major_formatter(ticker.FormatStrFormatter("%g"))
+    ax.yaxis.set_minor_formatter(ticker.NullFormatter())
+
+
+def _cov_ylim(ax, vals):
+    lo = min([TARGET] + [v for v in vals if np.isfinite(v)]) - 0.02
+    ax.set_ylim(max(0.0, lo), 1.01)
+
+
+def fig_msweep(df, path):
+    datasets = [d for d in ["fashion", "covertype"] if d in set(df.dataset)]
+    regs = ["random", "group"]
+    g = df.groupby(["dataset", "regime", "m_cal", "method"]).agg(
+        cov=("coverage", "mean"), size=("size", "mean")).reset_index()
+    orc = g[g.method == "oracle"][["dataset", "regime", "m_cal", "size"]].rename(columns={"size": "osize"})
+    g = g.merge(orc, on=["dataset", "regime", "m_cal"], how="left")
+    g["rel"] = g["size"] / g["osize"]
+    ms = sorted(g.m_cal.unique())
+    fig, axes = plt.subplots(2, 2, figsize=(3.3, 2.6), sharex=True)
+    cov_vals = []
+    for j, r in enumerate(regs):
+        for d in datasets:
+            for m in MSWEEP_LINES:
+                h = g[(g.dataset == d) & (g.regime == r) & (g.method == m)].sort_values("m_cal")
+                if h.empty:
+                    continue
+                cov_vals += list(h["cov"])
+                kw = dict(ls=MSWEEP_LS.get(d, "-"), marker="o", ms=2.5, color=SAMP_COL[m], lw=1.0)
+                axes[0, j].plot(h.m_cal, h["cov"], **kw)
+                axes[1, j].plot(h.m_cal, h["rel"], **kw)
+        axes[0, j].axhline(TARGET, ls="--", lw=0.7, color="grey")
+        axes[1, j].axhline(1.0, ls="-", lw=0.4, color="grey")
+        axes[0, j].set_title(REG[r], fontsize=7)
+        axes[1, j].set_xscale("log", base=2)
+        axes[1, j].set_xticks(ms)
+        axes[1, j].set_xlabel("calibration bags $m$")
+        _log_y(axes[1, j])
+    for j in range(2):
+        axes[0, j].xaxis.set_minor_formatter(ticker.NullFormatter())
+        axes[1, j].xaxis.set_major_formatter(ticker.FixedFormatter([str(int(x)) for x in ms]))
+        axes[1, j].xaxis.set_minor_formatter(ticker.NullFormatter())
+    _cov_ylim(axes[0, 0], cov_vals)
+    axes[0, 1].set_ylim(axes[0, 0].get_ylim())
+    for ax in axes.ravel():
+        ax.tick_params(length=2)
+    axes[0, 0].set_ylabel("coverage")
+    axes[1, 0].set_ylabel("size / oracle")
+    handles = [Line2D([], [], color=SAMP_COL[m], marker="o", ms=2.5, lw=1.0, label=SAMP_NAME[m])
+               for m in MSWEEP_LINES]
+    handles += [Line2D([], [], color="black", ls=MSWEEP_LS.get(d, "-"), lw=1.0, label=DSN[d]) for d in datasets]
+    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, bbox_to_anchor=(0.5, 1.0),
+               columnspacing=0.9, handlelength=1.8, fontsize=6)
+    fig.tight_layout(rect=(0, 0, 1, 0.85), h_pad=0.4, w_pad=0.5)
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def fig_sampling_nsweep(df, path):
+    ds = "satimage" if "satimage" in set(df.dataset) else df.dataset.iloc[0]
+    sub = df[df.dataset == ds]
+    g = sub.groupby(["regime", "n", "method"]).agg(cov=("coverage", "mean"), size=("size", "mean")).reset_index()
+    fig, axes = plt.subplots(2, len(SAMP_REGS), figsize=(6.8, 3.0), sharex=True)
+    cov_vals = []
+    for j, r in enumerate(SAMP_REGS):
+        for m in NSWEEP_LINES:
+            h = g[(g.regime == r) & (g.method == m)].sort_values("n")
+            if h.empty:
+                continue
+            cov_vals += list(h["cov"])
+            kw = dict(marker="o", ms=2.5, color=SAMP_COL[m], lw=1.0)
+            axes[0, j].plot(h.n, h["cov"], **kw)
+            axes[1, j].plot(h.n, h["size"], **kw)
+        axes[0, j].axhline(TARGET, ls="--", lw=0.7, color="grey")
+        axes[0, j].set_title(REG[r], fontsize=7.5)
+        axes[1, j].set_xscale("log", base=2)
+        axes[1, j].set_xticks([2, 4, 8, 16, 32])
+        axes[1, j].xaxis.set_major_formatter(ticker.FixedFormatter(["2", "4", "8", "16", "32"]))
+        axes[1, j].xaxis.set_minor_formatter(ticker.NullFormatter())
+        axes[1, j].set_xlabel("bag size $n$")
+        _log_y(axes[1, j])
+        axes[0, j].tick_params(length=2)
+        axes[1, j].tick_params(length=2)
+    _cov_ylim(axes[0, 0], cov_vals)
+    for j in range(1, len(SAMP_REGS)):
+        axes[0, j].set_ylim(axes[0, 0].get_ylim())
+    axes[0, 0].set_ylabel("coverage")
+    axes[1, 0].set_ylabel("set size")
+    handles = [Line2D([], [], color=SAMP_COL[m], marker="o", ms=2.5, lw=1.0, label=SAMP_NAME[m])
+               for m in NSWEEP_LINES]
+    fig.legend(handles=handles, loc="upper center", ncol=6, frameon=False, bbox_to_anchor=(0.5, 1.0),
+               columnspacing=1.2, handlelength=1.8)
+    fig.tight_layout(rect=(0, 0, 1, 0.9), h_pad=0.4, w_pad=0.4)
+    fig.text(0.005, 0.995, DSN[ds], ha="left", va="top", fontsize=7, fontweight="bold")
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def print_summary(df, name):
+    df = df[df.n == 8]
+    order = [m for m in SAMP_NAME if m in set(df.method)]
+    rows = sorted({(d, r) for d, r in zip(df.dataset, df.regime)},
+                  key=lambda t: (_ds_order(df).index(t[0]), SAMP_REGS.index(t[1])))
+    runs = df.groupby(["dataset", "regime", "method"]).size().unstack("method")[order]
+    cov = df.pivot_table(index=["dataset", "regime"], columns="method", values="coverage", aggfunc="mean")
+    size = df.pivot_table(index=["dataset", "regime"], columns="method", values="size", aggfunc="mean")
+    idx = pd.MultiIndex.from_tuples(rows)
+    print(f"\n== {name}: mean coverage (rows: dataset, regime; columns: method)")
+    print(cov.reindex(idx)[order].rename(columns=SAMP_NAME).to_string(float_format="{:.3f}".format))
+    print(f"\n== {name}: mean set size")
+    print(size.reindex(idx)[order].rename(columns=SAMP_NAME).to_string(float_format="{:.2f}".format))
+    print(f"\n== {name}: runs per cell")
+    print(runs.reindex(idx).to_string())
+
+
+def sampling_main(argv=None):
+    ap = argparse.ArgumentParser(prog="paper_figures.py sampling",
+                                 description="Tables and figures for the sampling experiments.")
+    ap.add_argument("--main", default=os.path.join(RES, "E8_sampling_main.csv"), help="E8 main CSV")
+    ap.add_argument("--msweep", default=os.path.join(RES, "E10_sampling_msweep.csv"), help="E10 m-sweep CSV")
+    ap.add_argument("--nsweep", default=os.path.join(RES, "E9_sampling_nsweep.csv"), help="E9 n-sweep CSV")
+    ap.add_argument("--outdir", default=None,
+                    help="write tab_*.tex and fig_*.pdf here instead of paper/tables and paper/figures")
+    args = ap.parse_args(argv)
+    tab_dir = args.outdir or TAB
+    fig_dir = args.outdir or FIG
+    os.makedirs(tab_dir, exist_ok=True)
+    os.makedirs(fig_dir, exist_ok=True)
+
+    e8 = _read_partial(args.main)
+    if e8 is not None:
+        sampling_table(e8, os.path.join(tab_dir, "tab_sampling.tex"))
+        violation_table(e8, os.path.join(tab_dir, "tab_sampling_viol.tex"))
+        print_summary(e8, "E8 main")
+        print("\n== violation rate (percent of runs with coverage < 0.9, pooled over datasets and reps)")
+        viol = e8[e8.n == 8].assign(v=lambda x: (x.coverage < TARGET - 1e-9).astype(float))
+        pv = viol.pivot_table(index="regime", columns="method", values="v", aggfunc="mean")
+        pv = pv.reindex(index=SAMP_REGS, columns=VIOL_METHODS).dropna(how="all", axis=1)
+        print((100 * pv).round(0).astype("Int64").rename(columns=SAMP_NAME).to_string())
+    e10 = _read_partial(args.msweep)
+    if e10 is not None:
+        fig_msweep(e10, os.path.join(fig_dir, "fig_msweep.pdf"))
+    e9 = _read_partial(args.nsweep)
+    if e9 is not None:
+        fig_sampling_nsweep(e9, os.path.join(fig_dir, "fig_sampling_nsweep.pdf"))
+
+
 if __name__ == "__main__":
-    main()
-    extra_main()
+    if len(sys.argv) > 1 and sys.argv[1] == "sampling":
+        sampling_main(sys.argv[2:])
+    else:
+        main()
+        extra_main()

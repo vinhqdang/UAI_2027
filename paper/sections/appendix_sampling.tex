@@ -1,0 +1,69 @@
+\section{Proofs for Section~\ref{sec:sampling}}\label{app:sampling}
+
+Throughout, fix $\lambda$ and a class $k$, write $a_i=\1\{k\in C_\lambda(X_i)\}$ and $b_i=\1\{Y_i=k\}$ for the instances of one bag, so that $A_k=\sum_ia_i$ and $N_k=\sum_ib_i$, and drop the index $k$ when no confusion arises.
+
+\subsection{Proof of Theorem~\ref{thm:cert}}
+Condition on the type $T$. The pairs $(a_i,b_i)$ are i.i.d.\ with $\E a_i=\gamma$, $\E b_i=\pi$ and $\E a_ib_i=\rho$. Expanding the products,
+\begin{align*}
+\E[AN]&=\sum_i\E[a_ib_i]+\sum_{i\ne i'}\E[a_i]\E[b_{i'}]=n\rho+n(n-1)\gamma\pi,\\
+\E[A(A-1)]&=\sum_{i\neq i'}\E[a_i]\E[a_{i'}]=n(n-1)\gamma^2,
+\end{align*}
+where the second line uses $a_i^2=a_i$; the same holds for $N$ with $\pi$ in place of $\gamma$. Hence $\E[\hat\gamma\mid T]=\gamma$, $\E[\hat\pi\mid T]=\pi$, $\E[\hat\gamma^{(2)}\mid T]=\gamma^2$, $\E[\hat\pi^{(2)}\mid T]=\pi^2$, and the conditional mean of the $k$-th summand of $W_\theta$ is
+\begin{align*}
+&\rho+(n-1)\gamma\pi-(n-1)\Bigl[g\pi+p\gamma-gp+\tfrac t2(\gamma-g)^2+\tfrac1{2t}(\pi-p)^2\Bigr]\\
+&=\rho-(n-1)\Bigl[\tfrac t2(\gamma-g)^2+\tfrac1{2t}(\pi-p)^2-(\gamma-g)(\pi-p)\Bigr]\\
+&=\rho-\tfrac{n-1}{2}\Bigl(\sqrt t\,(\gamma-g)-(\pi-p)/\sqrt t\Bigr)^2 .
+\end{align*}
+Summing over $k$ and taking the expectation over $T$ gives the identity, since $\sum_k\E\rho_k(T)=\P(Y\in C_\lambda(X))$ for an instance of a fresh bag. The square vanishes almost surely if and only if $\pi-p=t(\gamma-g)$ almost surely. For the optimal parameters, expand the expected square as $t\,\E(\gamma-g)^2+\E(\pi-p)^2/t-2\E(\gamma-g)(\pi-p)$. For fixed $t$ it is minimized at $g=\E\gamma$, $p=\E\pi$, which leaves $t\,\mathrm{Var}(\gamma)+\mathrm{Var}(\pi)/t-2\,\mathrm{Cov}(\gamma,\pi)$, minimized at $t=\mathrm{sd}(\pi)/\mathrm{sd}(\gamma)$ with value $2[\mathrm{sd}(\gamma)\mathrm{sd}(\pi)-\mathrm{Cov}(\gamma,\pi)]$. \qed
+
+\subsection{Proof of Proposition~\ref{prop:finite} and the corrected certificate}\label{app:finite}
+Let the unit consist of $M$ instances with indicator pairs $(a^u,b^u)_{u\le M}$, and let $\gamma,\pi,\rho$ be the unit averages of $a^u$, $b^u$ and $a^ub^u$. For two distinct draws without replacement,
+\begin{align*}
+\E[a_ib_{i'}]&=\frac{(M\gamma)(M\pi)-M\rho}{M(M-1)}=\gamma\pi-\frac{\rho-\gamma\pi}{M-1},\\
+\E[a_ia_{i'}]&=\frac{(M\gamma)^2-M\gamma}{M(M-1)}=\gamma^2-\frac{\gamma(1-\gamma)}{M-1},
+\end{align*}
+and similarly for $b$. Repeating the computation of the previous proof with these moments, the conditional mean of the $k$-th summand becomes
+\begin{align*}
+&\rho-\tfrac{n-1}{2}\Bigl(\sqrt t\,(\gamma-g)-(\pi-p)/\sqrt t\Bigr)^2\\
+&\quad+\frac{n-1}{M-1}\Bigl[\tfrac t2\gamma(1-\gamma)+\tfrac1{2t}\pi(1-\pi)-(\rho-\gamma\pi)\Bigr].
+\end{align*}
+The bracket is non-negative: by the inequality of arithmetic and geometric means, $\tfrac t2\gamma(1-\gamma)+\tfrac1{2t}\pi(1-\pi)\ge\sqrt{\gamma(1-\gamma)\pi(1-\pi)}$, and by the Cauchy--Schwarz inequality the covariance $\rho-\gamma\pi$ of the two indicators is at most the product of their standard deviations.
+
+\emph{Corrected certificate.} When $M$ is known and $M>n$, the three displays above can be inverted: with $c_M=(M-1)/M$,
+\begin{align*}
+\gamma^2&=c_M\,\E\hat\gamma^{(2)}+\gamma/M,\qquad \pi^2=c_M\,\E\hat\pi^{(2)}+\pi/M,\\
+\rho&=\frac{M-1}{M-n}\,\E\bigl[\tfrac1nAN\bigr]-\frac{(n-1)M}{M-n}\,\gamma\pi .
+\end{align*}
+Replacing $\hat\gamma^{(2)}$ by $c_M\hat\gamma^{(2)}+\hat\gamma/M$ (and likewise for $\pi$), $\tfrac1nAN$ by $\frac{M-1}{M-n}\tfrac1nAN$ and the factor $(n-1)$ by $\frac{(n-1)M}{M-n}$ in the definition of $W_\theta$ yields a certificate $W^{(M)}_\theta$ with $\E W^{(M)}_\theta=\mathrm{Cov}(\lambda)-\frac{(n-1)M}{2(M-n)}\sum_k\E(\sqrt{t_k}(\gamma_k-g_k)-(\pi_k-p_k)/\sqrt{t_k})^2$. Its slack and its variance grow without bound as $M\downarrow n$: a census carries no sampling information, and only the worst-case certificate remains.
+
+\subsection{Proof of Theorem~\ref{thm:adaptive}}
+Condition on the bags used for fitting. For each grid point $\lambda_\ell$ the selection $(c,\ell')$ with $\ell'\le\ell$ and the parameters $\hat\theta_{\ell'}$ are then fixed, and the values $V_j(\lambda_\ell)$ on the $m_2$ evaluation bags are i.i.d. If $c=W$, Theorem~\ref{thm:cert} gives $\E V_j(\lambda_\ell)\le\mathrm{Cov}(\lambda_{\ell'})$. If $c=H$, then $V_j(\lambda_\ell)=1-\Lw_j(\lambda_{\ell'})\le1-\ell_j(\lambda_{\ell'})$ pointwise, so the same inequality holds without Assumption~\ref{ass:sample}. Since the sets are nested, $\mathrm{Cov}(\lambda_{\ell'})\le\mathrm{Cov}(\lambda_\ell)$. Therefore $\E V_j(\lambda_\ell)\le\mathrm{Cov}(\lambda_\ell)$ for all $\ell$.
+
+If $\mathrm{Cov}(\lambda_\ell)\ge1-\alpha$ for all $\ell$ there is nothing to prove. Otherwise let $\ell^\dagger$ be the largest index with $\mathrm{Cov}(\lambda_{\ell^\dagger})<1-\alpha$; it is deterministic given the fitting bags, and $\ell^\dagger<L$ because $C_{\lambda_{\max}}=\cY$. The procedure walks down from $L$ and returns an index $\hat\ell$. Every index above $\ell^\dagger$ has coverage at least $1-\alpha$, so the event $\mathrm{Cov}(\lamhat)<1-\alpha$ requires $\hat\ell\le\ell^\dagger$, which requires the walk to pass $\ell^\dagger$, that is $\mathrm{LCB}(\lambda_{\ell^\dagger})\ge1-\alpha>\mathrm{Cov}(\lambda_{\ell^\dagger})\ge\E V_j(\lambda_{\ell^\dagger})$. By Hoeffding's inequality for the bounded i.i.d.\ variables $V_j(\lambda_{\ell^\dagger})$ this has conditional probability at most $\delta$. For the normal-approximation bound the same event has probability $\delta+o(1)$ by the central limit theorem. The variables are bounded because $A_k,N_k\in[0,n]$, the parameters $g,p$ are averages in $[0,1]$ and $t_k\in[\underline t,\overline t]$. Finally, $\lamhat$ depends on the calibration bags only, so $\mathrm{Cov}(\lamhat)$ is the conditional coverage in the statement. \qed
+
+\subsection{Implementation details}\label{app:impl}
+On the fitting fold we set $g_k$ and $p_k$ to the fold averages of $\hat\gamma_k$ and $\hat\pi_k$, estimate the between-bag variances by $\hat v^\gamma_k=\max\{0,\overline{\hat\gamma^{(2)}_k}-g_k^2\}$ and $\hat v^\pi_k=\max\{0,\overline{\hat\pi^{(2)}_k}-p_k^2\}$, and set
+\[
+t_k=\sqrt{\frac{\hat v^\pi_k+p_k(1-p_k)/n}{\hat v^\gamma_k+g_k(1-g_k)/n}} .
+\]
+Without the two shrinkage terms, $t_k$ is a ratio of two noisy estimates of zero when bags are homogeneous, and the certificate, although still valid, has a very large variance. With them, $t_k$ balances the sampling variances of the two quadratic terms in that case. The training score of the moment certificate in the envelope is its fold mean minus one standard error, and that of the worst-case certificate is its fold mean. The worst-case certificate is evaluated on every fourth grid point and carried forward to the next ones, which is valid by monotonicity. The grid consists of quantiles of the smallest score of each instance and of all scores.
+
+\paragraph{Computation.}
+The moment certificate costs $O(nK)$ per bag and threshold. The Hall formula takes 0.1--10\,ms for 200 bags with $K\le10$ (Table~\ref{tab:timing}). A full AC-CP calibration on 2{,}600 bags of Fashion-MNIST with a grid of about 600 thresholds takes under one minute on one CPU core.
+
+\subsection{Error rates}
+\begin{table}[h]
+\centering
+\caption{Percentage of runs with test coverage below $0.9$, pooled over datasets (150 runs per cell). The first four methods target this event with probability at most $\delta=10\%$; the others control coverage on average or not at all.}
+\label{tab:viol}
+\setlength{\tabcolsep}{3pt}
+\small\input{tables/tab_sampling_viol}
+\end{table}
+
+\subsection{Bag size}
+\begin{figure}[h]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_sampling_nsweep.pdf}
+\caption{Coverage (top) and set size (bottom, log scale) against bag size on Satimage (10 repetitions). The pool is fixed, so the number of calibration bags decreases from about 960 at $n=2$ to 60 at $n=32$. The dashed line marks the target $0.9$.}
+\label{fig:snsweep}
+\end{figure}

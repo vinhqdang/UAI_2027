@@ -5,7 +5,7 @@ from sklearn.cluster import MiniBatchKMeans
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 
-REGIMES = ["random", "cluster", "predclass", "purity"]
+REGIMES = ["random", "group", "cluster", "predclass", "purity"]
 
 
 def pool_embedding(X, max_dim=50, seed=0):
@@ -13,6 +13,20 @@ def pool_embedding(X, max_dim=50, seed=0):
     Z = StandardScaler().fit_transform(np.asarray(X, dtype=np.float64))
     ncomp = min(max_dim, Z.shape[1])
     return PCA(n_components=ncomp, random_state=seed).fit_transform(Z)
+
+
+def _group_bags(Z, n, rng, ng):
+    """Cluster the whole pool into ng groups, then fill bags of n within each group at random."""
+    labels = MiniBatchKMeans(
+        n_clusters=ng, n_init=1, random_state=int(rng.integers(2**31 - 1))
+    ).fit_predict(Z)
+    parts = []
+    for g in range(ng):
+        members = rng.permutation(np.flatnonzero(labels == g))
+        parts.append(members[: (len(members) // n) * n])
+    idx = np.concatenate(parts).astype(np.int64)
+    bag = np.repeat(np.arange(len(idx) // n), n)
+    return idx, bag
 
 
 def _cluster_order(Z, n, rng):
@@ -28,17 +42,22 @@ def _cluster_order(Z, n, rng):
     return np.lexsort((pc1, labels))
 
 
-def form_bags(regime, X, y, P, n, rng, Z=None, rho=None):
+def form_bags(regime, X, y, P, n, rng, Z=None, rho=None, ng=60):
     """Form bags of size n from the pool.
 
     X is the pool feature matrix (used by the cluster regime unless the embedding Z
     is supplied). Leftover items are dropped at random so that every bag has exactly
-    n items. Returns (idx, bag): idx are pool indices of the kept items in bag order
+    n items. The group regime clusters the pool into ng groups and drops leftovers per
+    group. Returns (idx, bag): idx are pool indices of the kept items in bag order
     and bag gives the bag id (0..nb-1) of each kept item.
     """
     y = np.asarray(y)
     N = len(y)
     K = int(P.shape[1])
+    if regime == "group":
+        if Z is None:
+            Z = pool_embedding(X)
+        return _group_bags(Z, n, rng, ng)
     nb = N // n
     keep = np.sort(rng.permutation(N)[: nb * n])  # random drop of leftover items
 

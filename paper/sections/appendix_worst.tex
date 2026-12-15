@@ -1,0 +1,47 @@
+\section{Detailed Evaluation of the Worst-Case Method}\label{app:worst}
+
+This appendix evaluates PI-CRC and PI-UCB on their own, against the label-imputation baselines, with 100 repetitions and three bag regimes (random, cluster, predicted-class) plus a purity sweep. \emph{Purity}$(\rho)$ bags are obtained by sorting on the true label with probability $\rho$ and on a random key otherwise. \emph{Pseudo-label} assigns maximum-likelihood labels within each bag subject to the counts, via linear assignment, and then runs split conformal prediction. \emph{Soft-label} rescales $\hat p$ within each bag to match the counts with Sinkhorn iterations \citep{cuturi2013sinkhorn} and selects the smallest threshold whose expected coverage under these soft labels reaches $1-\alpha$. Weak models are trained on only 500 instances.
+
+\input{tables/tab_main}
+
+
+
+\paragraph{Validity.}
+Table~\ref{tab:main} reports the main results. PI-CRC and PI-UCB meet the target in all 15 dataset--regime combinations. PI-UCB, which has a high-probability guarantee, covered at least 90\% of test instances in each of the 1{,}500 runs. PI-CRC's guarantee holds in expectation, and its per-run coverage fell below 0.9 in 7.9\% of runs, consistent with that guarantee. The baselines behave as the identification analysis predicts. Mixture regression is accurate on random bags, where its assumption holds. On cluster bags its coverage drops to 0.73--0.88, and on predicted-class bags to 0.61--0.88: in these bags the instances of a class differ systematically between bags, so the regression attributes set membership to the wrong classes. Pseudo- and soft-labeling are accurate when the model is strong, because model-based labels then nearly match the truth. They have no guarantee, however, and their errors track model error rather than bag formation. Pseudo-labeling under-covers on Covertype in all three regimes (0.84--0.89) and on cluster bags of Satimage and Fashion-MNIST. With weak models (Table~\ref{tab:weak} in Appendix~\ref{app:more}), pseudo-labeling falls to 0.81--0.90. Soft-labeling ranges from 0.82 (under-coverage) to 0.95 (over-coverage), so its error has no consistent sign. PI-CRC attains at least 0.97 in all weak-model settings.
+
+
+\paragraph{The price of robustness.}
+Robustness is not free, and its cost depends on how bags are formed, exactly as Proposition~\ref{prop:purity} predicts. On predicted-class bags, PI-CRC sets are as small as the oracle's on Pendigits and Synthetic, 5\% larger on Satimage, and 29--43\% larger on Fashion-MNIST and Covertype, where the model is less accurate and bags are therefore less pure. On cluster bags, sets are 1.5--3.9 times the oracle's size. On random bags of eight instances, the worst case is nearly uninformative for $K=10$, and the sets contain almost all labels. By Theorem~\ref{thm:sharp}, a procedure that must be valid for every bag-formation mechanism cannot certify coverage of smaller sets from such bags. Knowing that bags are random is extra information, and it is exactly what the mixture estimator exploits.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fig_purity.pdf}
+\caption{Left: set size against the purity parameter $\rho$ at $n=16$ (solid: Pendigits, dotted: Synthetic). Right: worst-case slack $\Lw_j-\ell_j$ at a fixed threshold against bag impurity $1-p_j$, over 3 datasets, 6 bag regimes and $n\in\{8,16\}$, with the bound of Proposition~\ref{prop:purity}.}
+\label{fig:purity}
+\end{figure}
+
+Figure~\ref{fig:purity} makes the dependence explicit. The right panel evaluates $\Lw_j-\ell_j$ at the instance-label conformal threshold for 177{,}012 bags. The bound $\min\{1,2(1-p_j)\}$ is never violated. For every value of $p_j$ that occurs, the largest observed slack equals the bound exactly, so Proposition~\ref{prop:purity} cannot be improved as a function of purity alone. The left panel shows that PI-CRC set sizes drop sharply between $\rho=0.75$ and $\rho=0.9$ and match the oracle's at $\rho=1$. PI-UCB pays an additional concentration margin, which requires purer bags.
+
+\paragraph{Bag size.}
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fig_nsweep.pdf}
+\caption{Coverage (top) and set size (bottom, log scale) against bag size on Pendigits ($K=10$; 100 repetitions). The dashed line marks the target $0.9$. Synthetic is shown in Appendix~\ref{app:more}.}
+\label{fig:nsweep}
+\end{figure}
+Figure~\ref{fig:nsweep} varies the bag size from $n=1$ to $64$. At $n=1$, counts reveal the labels, and PI-CRC coincides with the oracle, as it should. On predicted-class bags, PI-CRC stays within 7\% of the oracle's set size up to $n=64$. On cluster bags, the price grows steadily with $n$. On random bags, even pairs of instances ($n=2$) make the sharp worst case nearly vacuous for $K=10$, because two instances with different labels can always swap them. Mixture regression loses more coverage as cluster bags grow (0.84 at $n=64$). PI-UCB becomes trivial for large $n$ because the number of calibration bags $m$ falls, and its Hoeffding margin $\sqrt{\log(1/\delta)/(2m)}$ then exceeds $\alpha$.
+
+\paragraph{Does calibration-friendly aggregation leak labels?}
+Purer bags might seem to reveal more about individuals. Table~\ref{tab:leak} measures the label information that counts add to a public model. We report the accuracy of the better of two attacks: the bag-majority label, and the maximum-likelihood labeling consistent with the counts. Surprisingly, predicted-class bags, which are the most calibratable, leak the least, at most 1.8 points beyond the model's own accuracy. Random bags, which are uncalibratable, leak the most, up to 8.6 points. The reason is that counts over predicted-class bags largely repeat what the model already predicts, whereas counts over mixed bags resolve exactly the instances the model gets wrong. In these experiments, then, calibratability and label privacy are not in conflict. This is an empirical observation about a public model and simple attacks, not a formal privacy guarantee.
+
+\begin{table}[h]
+\centering
+\caption{Label information added by released counts at $n=8$: accuracy of the better count-based attack (bag majority, or the maximum-likelihood count-consistent labeling) minus the public model's own accuracy, averaged over 5 repetitions of bag formation.}
+\label{tab:leak}
+\small
+\setlength{\tabcolsep}{2.5pt}
+\input{tables/tab_leakage}
+\end{table}
+
+\paragraph{Computation.}
+Evaluating $\underline m_j$ for 200 bags takes 0.1--10\,ms with the subset transform for $K\le10$, and 40--47\,ms for $K=12$, independently of bag size. A per-bag max-flow solver takes 76--630\,ms (Table~\ref{tab:timing} in Appendix~\ref{app:more}). A full PI-CRC calibration needs about 20 such evaluations during bisection.

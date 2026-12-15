@@ -37,6 +37,11 @@ Let $R(\lambda)=\E\Lw(\lambda)$. By dominated convergence, $R$ is non-increasing
 
 Let $D_k=\{i:k\notin C_i\}$. Any labeling in $\Sigma(N)$ places label $k$ on $N_k$ instances, and at most $|D_k|$ of them lie in $D_k$, so at least $N_k-|D_k|$ instances of class $k$ are covered. Conversely, place label $k$ on $\min\{N_k,|D_k|\}$ instances of $D_k$ and on arbitrary other instances, then fill the remaining slots arbitrarily. This attains the bound. \qed
 
+\subsection{Proof of Proposition~\ref{prop:purity}}
+
+Two labelings $\sigma,\sigma'\in\Sigma(N_j)$ assign the majority label to $p_jn_j$ positions each, so they agree on at least $(2p_j-1)n_j$ positions and differ on at most $2(1-p_j)n_j$. Changing the label of one instance changes the covered count by at most one. If $p_j<1/2$, the bound $\min\{1,\cdot\}=1$ holds trivially. Tightness: let $k^*$ be the majority label, let $A$ be $N_{j,\max}$ instances with $C_i=\{k^*\}$, and let the other instances $i\notin A$ have $C_i=\{\tau_i\}$, where $\tau_i\neq k^*$ and the $\tau_i$ match the minority counts. The labeling $k^*$ on $A$ and $\tau_i$ elsewhere covers every instance. If $p_j\ge1/2$, moving the minority labels onto $|A^c|$ positions of $A$ and $k^*$ onto $A^c$ uncovers $2(1-p_j)n_j$ instances. If the true labeling is the all-covered one, then $\ell_j=\Lb_j=0$ and $\Lw_j-\ell_j=2(1-p_j)$.
+\qed
+
 \section{Extensions}\label{app:ext}
 
 \paragraph{Class-conditional coverage.}
@@ -50,17 +55,34 @@ Theorem~\ref{thm:valid} targets a uniformly drawn instance of a uniformly drawn 
 
 \section{Experimental Details}\label{app:exp}
 
+\begin{algorithm}[h]
+\caption{PI-CP (calibration)}\label{alg:picp}
+\begin{algorithmic}[1]
+\Require bags $O_j=(X_{j1:n_j},N_j)$, $j\le m$; score $s$; level $\alpha$ (and $\delta$ for PI-UCB)
+\State candidate thresholds $\Lambda_m\gets$ sorted unique $\{s(X_{ji},k)\}\cup\{\lambda_{\max}\}$
+\Function{Risk}{$\lambda$}
+  \State masks $C_{ji}\gets\{k: s(X_{ji},k)\le\lambda\}$
+  \State $\underline m_j\gets\max_U\{N_j(U)-n_j+f_j(U)\}$ \Comment{zeta transform}
+  \State \Return $\frac1m\sum_j(1-\underline m_j/n_j)$
+\EndFunction
+\State bisection on $\Lambda_m$ for the smallest $\lambda$ with
+\Statex \hspace{1em} $\frac{m}{m+1}\textsc{Risk}(\lambda)+\frac1{m+1}\le\alpha$ \quad(PI-CRC)
+\Statex \hspace{1em} or $\textsc{Risk}(\lambda)+\sqrt{\log(1/\delta)/(2m)}\le\alpha$ \quad(PI-UCB)
+\State \Return $\lamhat$; predict $C_{\lamhat}(x)$
+\end{algorithmic}
+\end{algorithm}
+
 \paragraph{Models.}
 Tabular datasets use \texttt{HistGradientBoostingClassifier} (200 iterations, default parameters). Fashion-MNIST uses \texttt{MLPClassifier} with one hidden layer of 256 units, early stopping and at most 30 epochs. Both are from scikit-learn and are trained on a stratified 40\% split with seed 0. The weak variants use a stratified subsample of 500 training instances. The pool sizes are 3{,}858 (Satimage), 6{,}596 (Pendigits), 24{,}000 (Covertype), 42{,}000 (Fashion-MNIST) and 12{,}000 (Synthetic).
 
 \paragraph{Bag formation.}
-Leftover instances are dropped at random, so that all bags have exactly $n$ instances. For the cluster regime, features are standardized and projected onto at most 50 principal components, and mini-batch $k$-means with $\lfloor N/(4n)\rfloor$ clusters is applied. Instances are ordered by cluster and then by the first principal component, and consecutive runs of $n$ instances form the bags. For the predicted-class regime, instances are ordered by predicted class and then by confidence. In every repetition, the bags are split uniformly at random into equal halves of calibration and test bags.
+Leftover instances are dropped at random, so that all bags have exactly $n$ instances. For the cluster regime, features are standardized and projected onto at most 50 principal components, and mini-batch $k$-means with $\lfloor N/(4n)\rfloor$ clusters is applied. Instances are ordered by cluster and then by the first principal component, and consecutive runs of $n$ instances form the bags. For the predicted-class regime, instances are ordered by predicted class and then by confidence. For the group-sample regime, mini-batch $k$-means with 60 clusters is applied to the same projection, and the instances of each cluster are partitioned uniformly at random into bags of $n$. The resulting units contain between a few dozen and a few thousand instances, depending on the dataset. In every repetition, the bags are split uniformly at random into equal halves of calibration and test bags.
 
 \paragraph{Threshold search.}
-All losses are monotone in $\lambda$, so every method searches by bisection over the sorted unique values of $\{1-\hat p_k(X_{ji})\}$ together with $\lambda_{\max}=1+10^{-9}$, which yields the full label set. Mixture regression is not guaranteed to be monotone, so for this baseline bisection returns a local solution.
+The losses of the worst-case method and of the label-based baselines are monotone in $\lambda$, so these methods search by bisection over the sorted unique values of $\{1-\hat p_k(X_{ji})\}$ together with $\lambda_{\max}=1+10^{-9}$, which yields the full label set. Mixture regression is not guaranteed to be monotone, so for this baseline bisection returns a local solution. SC-CP, AC-CP and the labeled reference use the grid and the fixed-sequence walk of Appendix~\ref{app:impl}, with a random split of the calibration bags into two equal folds.
 
 \paragraph{Correctness checks.}
-On 300 random instances with $K\in\{2,\dots,5\}$ and $n\le 6$, the subset-transform formula of Proposition~\ref{prop:hall} agrees with a max-flow computation and with exhaustive enumeration of $\Sigma(N)$, for both the worst and the best case. The true covered count always lies between them.
+On 300 random instances with $K\in\{2,\dots,5\}$ and $n\le 6$, the subset-transform formula of Proposition~\ref{prop:hall} agrees with a max-flow computation and with exhaustive enumeration of $\Sigma(N)$, for both the worst and the best case. The true covered count always lies between them. The identity of Theorem~\ref{thm:cert}, the finite-unit term of Proposition~\ref{prop:finite} and the mean of the corrected certificate were checked by Monte Carlo simulation and agree with the formulas within simulation error.
 
 \section{Additional Results}\label{app:more}
 

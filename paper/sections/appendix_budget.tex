@@ -1,0 +1,23 @@
+\section{A Sensitivity Budget between Trusting the Model and the Worst Case}\label{sec:budget}
+
+The worst case allows any labeling consistent with the counts. At the other extreme, pseudo-labeling trusts the most likely labeling $\hat\sigma_j\in\Sigma(N_j)$ under the model, but offers no guarantee. We interpolate with a \emph{budget} $\gamma\in[0,1]$. Assume that the true labeling of each bag differs from $\hat\sigma_j$ in at most $G_j$ positions (defined below), and let
+\[
+\underline m_j^{\gamma}=\min_{\substack{\sigma\in\Sigma(N_j)\\ d_H(\sigma,\hat\sigma_j)\le G_j}}\ \sum_i\1\{\sigma_i\in C_{ji}\}.
+\]
+This is a transportation problem with a side constraint. By weak duality, for every $\mu\ge0$,
+$\underline m_j^{\gamma}\ge V_j(\mu)-\mu G_j$, where
+\[
+V_j(\mu)=\min_{\sigma\in\Sigma(N_j)}\sum_i\bigl[\1\{\sigma_i\in C_{ji}\}+\mu\1\{\sigma_i\neq\hat\sigma_{ji}\}\bigr],
+\]
+and each $V_j(\mu)$ is an exact linear assignment over label slots. Taking the maximum over a grid $\mu\in\{0,\tfrac18,\dots,1\}$ gives a valid lower bound that is monotone in $\lambda$. It is exact on 89\% of small random instances checked by enumeration. The bound is non-decreasing in $\lambda$, because $\hat\sigma_j$ does not depend on $\lambda$. Hence conformal risk control on the resulting loss $\Lw^\gamma_j$ (PI-$\gamma$) yields $\P(Y\notin C_{\lamhat})\le\alpha$, provided that $d_H(Y_j,\hat\sigma_j)\le G_j$ almost surely for every bag, the test bag included. Two labelings in $\Sigma(N_j)$ differ in either zero or at least two positions, so we count the budget in swaps and set $G_j=2\lfloor\gamma n_j/2\rfloor$. With $\gamma=1$ we recover PI-CRC exactly, because $\mu=0$ gives $\underline m_j$. Setting $\gamma=0$ gives a method that, like pseudo-labeling, trusts the model. The budget is a sensitivity parameter in the sense of partial identification: it is not estimable from aggregated data, and coverage should be reported across a range of $\gamma$.
+
+\paragraph{Sensitivity budget.}
+Figure~\ref{fig:budget} sweeps the budget $\gamma$ of PI-$\gamma$ (50 repetitions, $n=8$, so $G_j\in\{0,2,4,6,8\}$). With $\gamma=0$ the method trusts the model's labeling and under-covers like pseudo-labeling (0.84--0.90). Allowing a single swap per bag ($\gamma=1/4$) gives coverage 0.96--0.995 on cluster bags, with sets 1.1--2.1 times the oracle's size, compared with 1.5--3.9 times for PI-CRC. On these bags the budget assumption is violated in 0--15\% of calibration bags, yet coverage holds. On random bags, a single swap already makes the sets nearly full on the ten-class datasets. The cost of random bags is therefore not an artifact of the extreme worst case: small departures from the model's labeling already make coverage uncertifiable.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.6\textwidth]{figures/fig_budget.pdf}
+\caption{PI-$\gamma$ coverage (left) and set size relative to the oracle (right, log scale) against the budget $\gamma$. Solid lines: cluster bags. Dotted lines: random bags. $\gamma=1$ is PI-CRC.}
+\label{fig:budget}
+\end{figure}
+
