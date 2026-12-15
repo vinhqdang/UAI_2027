@@ -2,7 +2,7 @@
 
 For a bag with items i = 1..n, prediction sets C_i, label counts N and reference
 labeling sig_hat (maximum-likelihood count-consistent pseudo-labels), the budget is
-G = floor(gamma * n) and the quantity of interest is
+G = 2 floor(gamma * n / 2) and the quantity of interest is
 
     m_G = min_{sigma in Sigma(N), Hamming(sigma, sig_hat) <= G} sum_i 1{sigma_i in C_i}.
 
@@ -20,7 +20,7 @@ from scipy.optimize import linear_sum_assignment
 
 from .methods import _candidates, _smallest_true
 
-MU = np.array([0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1.0])
+MU = np.concatenate([np.arange(0.0, 1.0001, 0.125), [1.5, 2.0, 4.0]])
 
 
 def pseudo_labels(probs_cal, bag_index, counts):
@@ -79,8 +79,12 @@ def dual_bounds(V, G):
 
 
 def budget_of(gamma, sizes):
-    """Per-bag budget G = floor(gamma * n), robust to floating point error."""
-    return np.floor(gamma * np.asarray(sizes, dtype=float) + 1e-9).astype(np.int64)
+    """Per-bag Hamming budget G = 2 floor(gamma * n / 2).
+
+    Two count-consistent labelings differ in 0 or at least 2 positions, so budgets are
+    counted in swaps: an odd budget would be equivalent to the next lower even one.
+    """
+    return (2 * np.floor(gamma * np.asarray(sizes, dtype=float) / 2.0 + 1e-9)).astype(np.int64)
 
 
 class BudgetBounds:

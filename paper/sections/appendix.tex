@@ -40,7 +40,7 @@ Let $D_k=\{i:k\notin C_i\}$. Any labeling in $\Sigma(N)$ places label $k$ on $N_
 \section{Extensions}\label{app:ext}
 
 \paragraph{Class-conditional coverage.}
-Coverage for class $k$ admits an even simpler worst case. Placing label $k$ on the instances whose sets exclude $k$ shows that at least $\max\{0,N_k-|\{i:k\notin C_i\}|\}$ of the $N_k$ instances of class $k$ are covered, and this bound is attained (Appendix~\ref{app:proofs}). The per-class worst cases are attained separately, not jointly. Since $\P(Y\notin C\mid Y=k)=\E[\text{uncovered}_k]/\E[N_k]$, a per-class threshold can be calibrated with conformal risk control on the losses $(N_k-\text{covered}_k)/n_{\max}$ at level $\alpha\,\underline\nu_k/n_{\max}$, where $\underline\nu_k\le\E N_k$ (as in the next remark). We leave an empirical study of this extension to future work.
+Coverage for class $k$ admits an even simpler worst case. Placing label $k$ on the instances whose sets exclude $k$ shows that at least $\max\{0,N_k-|\{i:k\notin C_i\}|\}$ of the $N_k$ instances of class $k$ are covered, and this bound is attained (Appendix~\ref{app:proofs}). The per-class worst cases are attained separately, not jointly. For a test instance drawn uniformly from all instances (or with equal bag sizes), $\P(Y\notin C\mid Y=k)=\E[\text{uncovered}_k]/\E[N_k]$, so a per-class threshold can be calibrated with conformal risk control on the losses $(N_k-\text{covered}_k)/n_{\max}$ at level $\alpha\,\underline\nu_k/n_{\max}$, where $\underline\nu_k\le\E N_k$ (as in the next remark). We leave an empirical study of this extension to future work.
 
 
 \paragraph{Unequal bag sizes.}

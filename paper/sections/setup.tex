@@ -42,7 +42,7 @@ and the worst- and best-case bag losses
 By construction $\Lb_j(\lambda)\le\ell_j(\lambda)\le\Lw_j(\lambda)$, and both bounds are functions of the observed $O_j$ only. Since $C_\lambda$ grows with $\lambda$, $\Lw_j$ is non-increasing, right-continuous and piecewise constant, with $\Lw_j(\lambda_{\max})=0$.
 
 \paragraph{A closed form.}
-Minimizing over $\Sigma(N)$ is an integer transportation problem. Its 0/1 structure yields an explicit formula.
+Minimizing over $\Sigma(N)$ is an integer transportation problem. Its 0/1 structure yields an explicit formula in the spirit of Hall's marriage theorem \citep{hall1935representatives}.
 
 \begin{proposition}[Hall-type formula]\label{prop:hall}
 For any sets $C_1,\dots,C_n\subseteq\cY$ and counts $N$ with $\sum_kN_k=n$, writing $N(U)=\sum_{k\in U}N_k$,
@@ -114,7 +114,7 @@ $\P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\mid O_{1:m}\bigr)\le\alpha$.
 \begin{proof}[Proof sketch]
 Let $R(\lambda)=\E\Lw(\lambda)$ and $\lambda^*=\inf\{\lambda:R(\lambda)\le\alpha\}$. The event $\lamhat<\lambda^*$ requires the upper confidence bound to fall below $\alpha<R(\lambda_0)$ at some fixed $\lambda_0<\lambda^*$. By Hoeffding's inequality \citep{hoeffding1963probability}, this has probability at most $\delta$, as in \citet{bates2021distribution}. On the complement, $R(\lamhat)\le\alpha$, and $\ell\le\Lw$ concludes the proof (Appendix~\ref{app:proofs}).
 \end{proof}
-Tighter concentration inequalities, for instance betting-based ones, can be substituted without other changes. When bags are formed from a finite pool and split at random, as in our experiments, Hoeffding's inequality still holds for sampling without replacement \citep[Sec.~6]{hoeffding1963probability}. The guarantee then refers to the finite population of bags, and our PI-UCB experiments illustrate this variant.
+Tighter concentration inequalities, for instance betting-based ones, can be substituted without other changes. Our experiments form bags from a finite pool and split them at random, so the bags are exchangeable but not i.i.d. A rigorous finite-population version would bound the deviation between the calibration and test halves, which roughly doubles the margin \citep[Sec.~6]{hoeffding1963probability}. Our PI-UCB experiments therefore illustrate Theorem~\ref{thm:pac} rather than verify it.
 
 \subsection{The price of robustness}
 
@@ -129,7 +129,7 @@ For every bag and every $\lambda$,
 \end{proposition}
 
 \begin{proof}
-Two labelings $\sigma,\sigma'\in\Sigma(N_j)$ assign the majority label to $p_jn_j$ positions each, so they agree on at least $(2p_j-1)n_j$ positions and differ on at most $2(1-p_j)n_j$. Changing the label of one instance changes the covered count by at most one. If $p_j<1/2$, the bound $\min\{1,\cdot\}=1$ holds trivially. Tightness: let $k^*$ be the majority label, let $A$ be $N_{j,\max}$ instances with $C_i=\{k^*\}$, and let the other instances $i\notin A$ have $C_i=\{\tau_i\}$, where $\tau_i\neq k^*$ and the $\tau_i$ match the minority counts. The labeling $k^*$ on $A$ and $\tau_i$ elsewhere covers every instance. If $p_j\ge1/2$, moving the minority labels onto $|A^c|$ positions of $A$ and $k^*$ onto $A^c$ uncovers $2(1-p_j)n_j$ instances.
+Two labelings $\sigma,\sigma'\in\Sigma(N_j)$ assign the majority label to $p_jn_j$ positions each, so they agree on at least $(2p_j-1)n_j$ positions and differ on at most $2(1-p_j)n_j$. Changing the label of one instance changes the covered count by at most one. If $p_j<1/2$, the bound $\min\{1,\cdot\}=1$ holds trivially. Tightness: let $k^*$ be the majority label, let $A$ be $N_{j,\max}$ instances with $C_i=\{k^*\}$, and let the other instances $i\notin A$ have $C_i=\{\tau_i\}$, where $\tau_i\neq k^*$ and the $\tau_i$ match the minority counts. The labeling $k^*$ on $A$ and $\tau_i$ elsewhere covers every instance. If $p_j\ge1/2$, moving the minority labels onto $|A^c|$ positions of $A$ and $k^*$ onto $A^c$ uncovers $2(1-p_j)n_j$ instances. If the true labeling is the all-covered one, then $\ell_j=\Lb_j=0$ and $\Lw_j-\ell_j=2(1-p_j)$.
 \end{proof}
 
 \begin{corollary}\label{cor:pure}
@@ -142,7 +142,7 @@ Appendix~\ref{app:ext} discusses class-conditional coverage and unequal bag size
 
 \subsection{A sensitivity model between the extremes}\label{sec:budget}
 
-The worst case allows any labeling consistent with the counts. At the other extreme, pseudo-labeling trusts the most likely labeling $\hat\sigma_j\in\Sigma(N_j)$ under the model, but offers no guarantee. We interpolate with a \emph{budget} $\gamma\in[0,1]$. Assume that the true labeling of each bag differs from $\hat\sigma_j$ in at most $G_j=\lfloor\gamma n_j\rfloor$ positions, and let
+The worst case allows any labeling consistent with the counts. At the other extreme, pseudo-labeling trusts the most likely labeling $\hat\sigma_j\in\Sigma(N_j)$ under the model, but offers no guarantee. We interpolate with a \emph{budget} $\gamma\in[0,1]$. Assume that the true labeling of each bag differs from $\hat\sigma_j$ in at most $G_j$ positions (defined below), and let
 \[
 \underline m_j^{\gamma}=\min_{\substack{\sigma\in\Sigma(N_j)\\ d_H(\sigma,\hat\sigma_j)\le G_j}}\ \sum_i\1\{\sigma_i\in C_{ji}\}.
 \]
@@ -151,4 +151,4 @@ $\underline m_j^{\gamma}\ge V_j(\mu)-\mu G_j$, where
 \[
 V_j(\mu)=\min_{\sigma\in\Sigma(N_j)}\sum_i\bigl[\1\{\sigma_i\in C_{ji}\}+\mu\1\{\sigma_i\neq\hat\sigma_{ji}\}\bigr],
 \]
-and each $V_j(\mu)$ is an exact linear assignment over label slots. Taking the maximum over a grid $\mu\in\{0,\tfrac18,\dots,1\}$ gives a valid lower bound that is monotone in $\lambda$. It is exact on 89\% of small random instances checked by enumeration. Conformal risk control on the resulting loss $\Lw^\gamma_j$ (PI-$\gamma$) yields $\P(Y\notin C_{\lamhat})\le\alpha$ whenever the budget assumption holds. With $\gamma=1$ we recover PI-CRC exactly, because $\mu=0$ gives $\underline m_j$. Setting $\gamma=0$ gives a method that, like pseudo-labeling, trusts the model. The budget is a sensitivity parameter in the sense of partial identification: it is not estimable from aggregated data, and coverage should be reported across a range of $\gamma$.
+and each $V_j(\mu)$ is an exact linear assignment over label slots. Taking the maximum over a grid $\mu\in\{0,\tfrac18,\dots,1\}$ gives a valid lower bound that is monotone in $\lambda$. It is exact on 89\% of small random instances checked by enumeration. The bound is non-decreasing in $\lambda$, because $\hat\sigma_j$ does not depend on $\lambda$. Hence conformal risk control on the resulting loss $\Lw^\gamma_j$ (PI-$\gamma$) yields $\P(Y\notin C_{\lamhat})\le\alpha$, provided that $d_H(Y_j,\hat\sigma_j)\le G_j$ almost surely for every bag, the test bag included. Two labelings in $\Sigma(N_j)$ differ in either zero or at least two positions, so we count the budget in swaps and set $G_j=2\lfloor\gamma n_j/2\rfloor$. With $\gamma=1$ we recover PI-CRC exactly, because $\mu=0$ gives $\underline m_j$. Setting $\gamma=0$ gives a method that, like pseudo-labeling, trusts the model. The budget is a sensitivity parameter in the sense of partial identification: it is not estimable from aggregated data, and coverage should be reported across a range of $\gamma$.

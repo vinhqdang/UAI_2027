@@ -29,7 +29,7 @@ from llpcp.methods import oracle, pi_crc, pseudo  # noqa: E402
 
 DATASETS = ["pendigits", "satimage", "covertype", "fashion"]
 REGIMES = ["random", "cluster"]
-GAMMAS = [0.0, 0.125, 0.25, 0.375, 0.5, 0.75, 1.0]
+GAMMAS = [0.0, 0.25, 0.5, 0.75, 1.0]
 N_BAG = 8
 ALPHA = 0.1
 
@@ -74,7 +74,8 @@ def run_rep(ds, regime, rep, n=N_BAG, alpha=ALPHA):
         lam_b = float(pi_budget(Pc, cb, counts_c, alpha=alpha, gamma=gamma, bounds=bounds))
         row = dict(row_base)
         row["gamma"] = gamma
-        row["G"] = int(np.floor(gamma * n + 1e-9))
+        row["G"] = int(2 * np.floor(gamma * n / 2 + 1e-9))
+        row["viol_cal"] = float(np.mean(np.round(ham * n) > row["G"]))
         row["budget_lam"] = lam_b
         row["budget_cov"], row["budget_size"] = _evaluate(lam_b, Pt, yt)
         for name in ("oracle", "pseudo", "pi_crc"):
@@ -124,7 +125,7 @@ def main():
     cols = ["dataset", "regime", "n", "gamma", "G", "rep", "alpha", "m_cal", "m_test",
             "budget_cov", "budget_size", "budget_lam",
             "oracle_cov", "oracle_size", "pseudo_cov", "pseudo_size", "pi_crc_cov", "pi_crc_size",
-            "ham_mean", "ham_p90", "ham_max"]
+            "ham_mean", "ham_p90", "ham_max", "viol_cal"]
     df = df[cols]
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     df.to_csv(args.out, index=False)
