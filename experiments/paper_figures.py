@@ -220,8 +220,6 @@ def main():
         timing_table(e4, os.path.join(TAB, "tab_timing.tex"))
 
 
-if __name__ == "__main__":
-    main()
 
 
 def fig_budget(df):
@@ -275,4 +273,5 @@ def extra_main():
 
 
 if __name__ == "__main__":
+    main()
     extra_main()

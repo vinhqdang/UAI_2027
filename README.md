@@ -1,6 +1,6 @@
 # Conformal prediction from label proportions via partial identification
 
-Code for the experiments in `docs/DESIGN.md`. Calibration data arrive as bags with
+Code and manuscript for "Conformal Prediction from Label Proportions: Sharp Coverage Guarantees without Instance Labels" (UAI 2027 submission, `paper/`). The original design notes are in `docs/DESIGN.md`. Calibration data arrive as bags with
 only label counts; the code computes worst-case and best-case bag coverage in closed
 form (zeta transform over subsets of labels) and selects conformal thresholds from it.
 
@@ -11,10 +11,14 @@ form (zeta transform over subsets of labels) and selects conformal thresholds fr
 - `llpcp/data.py`: dataset loading (OpenML, synthetic) and cached model probabilities.
 - `llpcp/bags.py`: bag formation regimes (random, cluster, predclass, purity) and the calibration/test bag split.
 - `llpcp/evaluate.py`: one repetition of the protocol for all methods.
-- `experiments/run_main.py`: experiments E1, E2, E3, E5 (`--exp`).
+- `llpcp/budget.py`: sensitivity-budget variant (PI-gamma) via Lagrangian duality over assignment problems.
+- `experiments/run_main.py`: experiments E1 (main), E2 (bag size), E3 (purity), E5 (alpha), E6 (weak models) (`--exp`).
+- `experiments/run_budget.py`: E7, sensitivity budget sweep.
+- `experiments/run_leakage.py`: label-leakage analysis of bag regimes.
+- `experiments/run_slack.py`: worst-case slack versus bag impurity at a fixed threshold.
 - `experiments/run_timing.py`: experiment E4 (runtime of the bag counts).
-- `experiments/make_figures.py`: PDF figures and LaTeX table snippets.
-- `tests/test_worst_case.py`: consistency tests.
+- `experiments/paper_figures.py`: figures and LaTeX tables used in the manuscript.
+- `tests/`: consistency tests (closed form vs max-flow vs enumeration; budget dual bound vs enumeration).
 
 ## Setup
 
@@ -28,17 +32,24 @@ Datasets are fetched from OpenML on first use and cached in `data_cache/` (git-i
 
 ```
 # Tests
-python -m tests.test_worst_case
+python -m pytest tests
 
 # Experiments (100 repetitions by default)
 python experiments/run_main.py --exp E1 --reps 100
 python experiments/run_main.py --exp E2 --reps 100
 python experiments/run_main.py --exp E3 --reps 100
 python experiments/run_main.py --exp E5 --reps 100
+python experiments/run_main.py --exp E6 --reps 100
+python experiments/run_budget.py
+python experiments/run_leakage.py
+python experiments/run_slack.py
 python experiments/run_timing.py
 
 # Figures and tables
-python experiments/make_figures.py
+python experiments/paper_figures.py
+
+# Manuscript
+cd paper && latexmk -pdf main.tex
 ```
 
 CSV outputs go to `results/`; figures to `paper/figures/`; LaTeX tables to
@@ -50,4 +61,5 @@ Smoke test with three repetitions: add `--reps 3 --out results/smoke`.
 
 - Model training uses a fixed 40% stratified split (seed 0); the pool is the remaining 60%.
 - Repetitions reseed both bag formation and the calibration/test bag split.
+- The UAI 2027 template has not been released; `paper/uai2027.cls` is the UAI 2026 class with the year updated and should be replaced by the official file.
 - E2 and E3 use two datasets (Pendigits and Synthetic) by default; pass `--datasets` to change this.
