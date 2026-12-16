@@ -210,7 +210,7 @@ def ad_ucb(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=
 
 
 def rc_values(A, B, n, unit):
-    """Replicate certificate psi_j of every bag, built from the other bags of its unit.
+    """Replicate certificate psi_j of every bag, built from all bags of its unit.
 
     A, B : (m, K) per-bag counts; n : bag size; unit : (m,) unit id of each bag.
     Returns (psi, ok): ok marks bags whose unit has at least two bags, psi is 0 elsewhere.

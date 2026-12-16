@@ -280,7 +280,7 @@ def extra_main():
 SAMP_NAME = {"oracle": "Oracle", "lab_crc": "Labeled (mean)", "lab_ucb": "Labeled", "sm_crc": "SC-CP (mean)",
              "sm_ucb": "SC-CP", "ad_crc": "AC-CP (mean)", "ad_ucb": "AC-CP", "wc_crc": "WC-CP (mean)",
              "wc_ucb": "WC-CP", "rc_ucb": "RC-CP", "ad3_ucb": "AC-CP+U", "pi_crc": "PI-CRC", "pi_ucb": "PI-UCB",
-             "mixreg": "Mix.-reg.", "pseudo": "Pseudo", "soft": "Soft", "sm_c0": "$c=0$", "sm_c4": "$c=4$",
+             "mixreg": "Mix.-reg.", "pseudo": "Pseudo", "soft": "Soft", "sm_c0": "$\\eta=0$", "sm_c4": "$\\eta=4$",
              "sm_noenv": "No envelope", "sm_nocf": "No cross-fit."}
 SAMP_COL = {"oracle": "#000000", "lab_ucb": "#888888", "mixreg": "#009E73", "pi_crc": "#D55E00",
             "pi_ucb": "#E69F00", "sm_ucb": "#0072B2", "ad_ucb": "#CC79A7", "wc_ucb": "#E69F00",

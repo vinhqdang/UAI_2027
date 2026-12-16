@@ -66,16 +66,16 @@ added to the right-hand side.
 The certificate can thus be optimistic by a term of order $(n-1)/(M-1)$, the sampling fraction. The term vanishes for large units and is of order one for a census ($M=n$), which is exactly the regime of Theorem~\ref{thm:sharp}. When $M$ is known, replacing the moment estimators in $W_\theta$ by their finite-population counterparts removes the term (Appendix~\ref{app:finite}). The two certificates therefore sit at the two ends of one scale, the fraction of its unit that a bag reveals.
 
 \paragraph{Replicated units.}
-The slack \eqref{eq:slack} exists because one bag cannot separate $\rho_k$ from $\gamma_k\pi_k$. Two bags of the same unit can. Suppose that the unit of every bag is known and that a unit $u$ contributes $r_u\ge2$ bags, as when a district is surveyed repeatedly. For bags $j\ne j'$ of $u$, the product $A_{jk}N_{j'k}$ contains only pairs of distinct instances, and its mean is $n^2$ times that of an off-diagonal term of $A_{jk}N_{jk}$. With $D_{uk}$ the average of $A_{jk}N_{jk}$ over the bags of $u$ and $O_{uk}$ the average of $A_{jk}N_{j'k}$ over its ordered pairs of distinct bags, define the \emph{replicate certificate}
+The slack \eqref{eq:slack} exists because one bag cannot separate $\rho_k$ from $\gamma_k\pi_k$. Two bags of the same unit can. Suppose that the unit of every bag is known and that a unit $u$ contributes $r_u\ge2$ bags, as when a district is surveyed repeatedly. For bags $j\ne j'$ of $u$, the product $A_{jk}N_{j'k}$ contains only pairs of distinct instances, and its mean is $n^2$ times that of an off-diagonal term of $A_{jk}N_{jk}$. Let $S_{uk}=\frac1{r_u}\sum_{j}A_{jk}N_{jk}$ and $O_{uk}=\frac1{r_u(r_u-1)}\sum_{j\ne j'}A_{jk}N_{j'k}$, with sums over the bags of $u$, and define the \emph{replicate certificate}
 \begin{equation}\label{eq:rc}
-R_u=\sum_{k=1}^K\Bigl[\frac{D_{uk}}{n}-\frac{n-1}{n^2}\,O_{uk}\Bigr].
+R_u=\sum_{k=1}^K\Bigl[\frac{S_{uk}}{n}-\frac{n-1}{n^2}\,O_{uk}\Bigr].
 \end{equation}
 
 \begin{proposition}[Replicate certificate]\label{prop:rc}
 Let the bags of unit $u$ be i.i.d.\ samples from $P_u$, or disjoint parts of a uniformly random subset of a finite unit with empirical distribution $P_u$. Then $\E[R_u\mid P_u]=P_u(Y\in C_\lambda(X))$ for every fixed $\lambda$.
 \end{proposition}
 
-The replicate certificate is unbiased for the coverage of each unit, with no parameter, no condition on how units differ, and no finite-unit correction, since exchangeability of the instances of a unit is all the proof uses (Appendix~\ref{app:rc}). It uses information that the other certificates do not need, and its variance is larger than that of $W_\theta$.
+The replicate certificate is unbiased for the coverage of each unit, with no parameter, no condition on how units differ, and no finite-unit correction, since exchangeability of the instances of a unit is all the proof uses (Appendix~\ref{app:rc}). It uses information that the other certificates do not need.
 
 \subsection{Adaptive calibration}
 
@@ -90,9 +90,9 @@ We now have two lower bounds on the coverage of $C_\lambda$ that are averages ov
 \begin{algorithm}[t]
 \caption{Certified calibration}\label{alg:adaptive}
 \begin{algorithmic}[1]
-\Require bags $O_{1:m}$ of equal size; grid $\lambda_1<\dots<\lambda_L=\lambda_{\max}$; $\alpha$, $\delta$
+\Require bags $O_{1:m}$ of equal size (and their units, for $R$); grid $\lambda_1<\dots<\lambda_L=\lambda_{\max}$; $\alpha$, $\delta$
 \Function{Select}{certificate $c\in\{W,H,R\}$, quantile $z$}
-\State split bags into folds $F_1,F_2$
+\State split bags (for $c=R$: units) into folds $F_1,F_2$
 \For{$(F,F')\in\{(F_1,F_2),(F_2,F_1)\}$}
   \For{$\ell=1,\dots,L$}
     \State if $c=W$: fit $\hat\theta_\ell$ on $F$
@@ -122,4 +122,4 @@ Consider the single-split version of \textsc{Select}: the grid, $\hat\theta$ and
 For WC-CP the same holds for i.i.d.\ bags without Assumption~\ref{ass:sample}. Since $t_k$ is clipped, $V_j(\lambda)\in[a,b]$ for constants $a<b$, and with $\mathrm{LCB}(\lambda)=\bar V(\lambda)-(b-a)\sqrt{\log(1/\delta')/(2m_2)}$ in place of the normal quantile $z_{1-\delta'}$ the bound holds for every $m_2$.
 \end{theorem}
 
-The proof (Appendix~\ref{app:sampling}) combines Theorem~\ref{thm:cert}, the monotonicity of coverage, the fact that a fixed-sequence procedure errs only if it rejects the first false hypothesis on its path \citep{bauer1991multiple,angelopoulos2025learn}, and a union bound over the two certificates for AC-CP. The finite-sample version is of theoretical interest only: the range $b-a$ of the moment certificate is of order $nK$, so the Hoeffding bound is far too conservative for the sample sizes we consider. Our implementation uses the normal approximation and both folds in turn (cross-fitting), with a standard error that combines the two fold-wise variances. It is therefore justified asymptotically at best, and we report its empirical error rate in Section~\ref{sec:exp}. PI-CRC and PI-UCB remain the finite-sample methods. When units are known, the replicate certificate enters \textsc{Select} through per-bag values whose average over a unit is $R_u$, with whole units assigned to folds; the resulting guarantee concerns future bags of the calibrated units and is asymptotic in the number of bags per unit (Appendix~\ref{app:rc}).
+The proof (Appendix~\ref{app:sampling}) combines Theorem~\ref{thm:cert}, the monotonicity of coverage, the fact that a fixed-sequence procedure errs only if it rejects the first false hypothesis on its path \citep{bauer1991multiple,angelopoulos2025learn}, and a union bound over the two certificates for AC-CP. The finite-sample version is of theoretical interest only: the range $b-a$ of the moment certificate is of order $nK$, so the Hoeffding bound is far too conservative for the sample sizes we consider. Our implementation uses the normal approximation and both folds in turn (cross-fitting), with a standard error that combines the two fold-wise variances. It is therefore justified asymptotically at best, and we report its empirical error rate in Section~\ref{sec:exp}. PI-CRC and PI-UCB remain the finite-sample methods. When units are known, the replicate certificate enters \textsc{Select} through per-bag values whose average over a unit is $R_u$, with whole units assigned to folds; the guarantee (Proposition~\ref{prop:rccal}, Appendix~\ref{app:rc}) concerns $\sum_uw_uP_u(Y\in C_{\lamhat}(X))$, the coverage of future bags of the calibrated units with $w_u$ proportional to their numbers of calibration bags, and is asymptotic in the number of bags per unit.
