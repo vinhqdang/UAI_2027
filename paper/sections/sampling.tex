@@ -6,7 +6,7 @@ Theorem~\ref{thm:sharp} is a negative result for mixed bags: without further str
 Each bag $j$, the test bag $m+1$ included, has a latent type $T_j$, and $T_1,\dots,T_{m+1}$ are i.i.d. Given the types, bags are independent, and the instances $(X_{ji},Y_{ji})_{i\le n}$ of bag $j$ are i.i.d.\ draws from a distribution $P_{T_j}$ on $\cX\times\cY$. All bags have the same size $n\ge2$.
 \end{assumption}
 
-The distributions $P_T$ are arbitrary. The class proportions, the feature distribution and the relation between features and labels may all change from bag to bag, so the mixture assumption of \citet{oliveira2026class} is not implied. Random bags are the special case of a single type. What the assumption excludes is a bag that exhausts its unit or that is curated instance by instance; we return to this in Proposition~\ref{prop:finite}.
+The distributions $P_T$ are arbitrary. The class proportions, the feature distribution and the relation between features and labels may all change from bag to bag, so the mixture assumption of \citet{oliveira2026class} is not implied. Random bags are the special case of a single type. The assumption excludes a bag that exhausts its unit (Proposition~\ref{prop:finite}) or that is curated instance by instance.
 
 \subsection{A moment certificate}
 
@@ -50,11 +50,7 @@ Three consequences follow. First, \emph{every} $\theta$ gives a valid lower boun
 \end{equation}
 The minimizing parameters are identified by \eqref{eq:moments}, since the means and variances of $\gamma_k$ and $\pi_k$ are. The slack itself is not, because $\mathrm{Cov}(\gamma_k,\pi_k)$ is confounded with $\rho_k$; it is at most $2(n-1)\sum_k\mathrm{sd}(\gamma_k)\mathrm{sd}(\pi_k)$, which is identified. Third, the certificate is exact when bags are homogeneous, and more generally whenever the prevalence of each class is an increasing affine function, across bags, of the rate at which the class is included in prediction sets.
 
-\begin{corollary}[Random bags]\label{cor:random}
-If all bags have the same type and $n\ge2$, then $\mathrm{Cov}(\lambda)=\E[W_\theta]$ with $g=\gamma$, $q=\pi$ and any $t$. Coverage is point-identified from label proportions, although its sharp worst-case bound (Theorem~\ref{thm:sharp}) can be vacuous.
-\end{corollary}
-
-There is no conflict between Corollary~\ref{cor:random} and Theorem~\ref{thm:sharp}: the laws that attain the worst case make the labels of a bag depend on which instances were drawn together, which Assumption~\ref{ass:sample} rules out. The slack \eqref{eq:slack} grows linearly in the bag size: in $\E[A_kN_k]/n$ the nuisance $\gamma_k\pi_k$ enters with a coefficient $n-1$ times that of the signal $\rho_k$. Large heterogeneous bags are therefore intrinsically hard, and the moment certificate does not replace the worst-case certificate there.
+In particular, for random bags (a single type) $\mathrm{Cov}(\lambda)=\E[W_\theta]$ with $g=\gamma$, $q=\pi$ and any $t$: coverage is point-identified from label proportions, although its sharp worst-case bound can be vacuous. This does not contradict Theorem~\ref{thm:sharp}: the laws that attain the worst case make the labels of a bag depend on which instances were drawn together, which Assumption~\ref{ass:sample} rules out. The slack \eqref{eq:slack} grows linearly in the bag size, so the moment certificate does not replace the worst-case certificate for large heterogeneous bags.
 
 \paragraph{When a bag exhausts its unit.}
 Assumption~\ref{ass:sample} idealizes sampling from a large unit. Suppose instead that a bag is a simple random sample without replacement from a finite unit of $M\ge n$ instances, whose empirical distribution plays the role of $P_T$.
@@ -68,6 +64,18 @@ added to the right-hand side.
 \end{proposition}
 
 The certificate can thus be optimistic by a term of order $(n-1)/(M-1)$, the sampling fraction. The term vanishes for large units and is of order one for a census ($M=n$), which is exactly the regime of Theorem~\ref{thm:sharp}. When $M$ is known, replacing the moment estimators in $W_\theta$ by their finite-population counterparts removes the term (Appendix~\ref{app:finite}). The two certificates therefore sit at the two ends of one scale, the fraction of its unit that a bag reveals.
+
+\paragraph{Replicated units.}
+The slack \eqref{eq:slack} exists because one bag cannot separate $\rho_k$ from $\gamma_k\pi_k$. Two bags of the same unit can. Suppose that the unit of every bag is known and that a unit $u$ contributes $r_u\ge2$ bags, as when a district is surveyed repeatedly. For bags $j\ne j'$ of $u$, the product $A_{jk}N_{j'k}$ contains only pairs of distinct instances, and its mean is $n^2$ times that of an off-diagonal term of $A_{jk}N_{jk}$. With $D_{uk}$ the average of $A_{jk}N_{jk}$ over the bags of $u$ and $O_{uk}$ the average of $A_{jk}N_{j'k}$ over its ordered pairs of distinct bags, define the \emph{replicate certificate}
+\begin{equation}\label{eq:rc}
+R_u=\sum_{k=1}^K\Bigl[\frac{D_{uk}}{n}-\frac{n-1}{n^2}\,O_{uk}\Bigr].
+\end{equation}
+
+\begin{proposition}[Replicate certificate]\label{prop:rc}
+Let the bags of unit $u$ be i.i.d.\ samples from $P_u$, or disjoint parts of a uniformly random subset of a finite unit with empirical distribution $P_u$. Then $\E[R_u\mid P_u]=P_u(Y\in C_\lambda(X))$ for every fixed $\lambda$.
+\end{proposition}
+
+The replicate certificate is unbiased for the coverage of each unit, with no parameter, no condition on how units differ, and no finite-unit correction, since exchangeability of the instances of a unit is all the proof uses (Appendix~\ref{app:rc}). It uses information that the other certificates do not need, and its variance is larger than that of $W_\theta$.
 
 \subsection{Adaptive calibration}
 
@@ -83,7 +91,7 @@ We now have two lower bounds on the coverage of $C_\lambda$ that are averages ov
 \caption{Certified calibration}\label{alg:adaptive}
 \begin{algorithmic}[1]
 \Require bags $O_{1:m}$ of equal size; grid $\lambda_1<\dots<\lambda_L=\lambda_{\max}$; $\alpha$, $\delta$
-\Function{Select}{certificate $c\in\{W,H\}$, quantile $z$}
+\Function{Select}{certificate $c\in\{W,H,R\}$, quantile $z$}
 \State split bags into folds $F_1,F_2$
 \For{$(F,F')\in\{(F_1,F_2),(F_2,F_1)\}$}
   \For{$\ell=1,\dots,L$}
@@ -101,6 +109,8 @@ We now have two lower bounds on the coverage of $C_\lambda$ that are averages ov
 \State WC-CP: $\lamhat\gets\textsc{Select}(H,z_{1-\delta})$
 \State AC-CP: $\lamhat\gets$ the smaller of $\textsc{Select}(W,z_{1-\delta/2})$
 \Statex \hspace{1em} and $\textsc{Select}(H,z_{1-\delta/2})$
+\State AC-CP+U (units known): $\lamhat\gets$ the smallest of
+\Statex \hspace{1em} $\textsc{Select}(c,z_{1-\delta/3})$, $c\in\{W,H,R\}$
 \end{algorithmic}
 \end{algorithm}
 
@@ -112,4 +122,4 @@ Consider the single-split version of \textsc{Select}: the grid, $\hat\theta$ and
 For WC-CP the same holds for i.i.d.\ bags without Assumption~\ref{ass:sample}. Since $t_k$ is clipped, $V_j(\lambda)\in[a,b]$ for constants $a<b$, and with $\mathrm{LCB}(\lambda)=\bar V(\lambda)-(b-a)\sqrt{\log(1/\delta')/(2m_2)}$ in place of the normal quantile $z_{1-\delta'}$ the bound holds for every $m_2$.
 \end{theorem}
 
-The proof (Appendix~\ref{app:sampling}) combines Theorem~\ref{thm:cert}, the monotonicity of coverage, the fact that a fixed-sequence procedure errs only if it rejects the first false hypothesis on its path \citep{bauer1991multiple,angelopoulos2025learn}, and a union bound over the two certificates for AC-CP. The finite-sample version is of theoretical interest only: the range $b-a$ of the moment certificate is of order $nK$, so the Hoeffding bound is far too conservative for the sample sizes we consider. Our implementation uses the normal approximation, uses both folds in turn (cross-fitting) with a standard error that combines the two fold-wise variances, and builds the grid from the calibration scores, which depend on features only. It is therefore justified asymptotically at best, and we report its empirical error rate in Section~\ref{sec:exp}. PI-CRC and PI-UCB remain the finite-sample methods of Section~\ref{sec:method}.
+The proof (Appendix~\ref{app:sampling}) combines Theorem~\ref{thm:cert}, the monotonicity of coverage, the fact that a fixed-sequence procedure errs only if it rejects the first false hypothesis on its path \citep{bauer1991multiple,angelopoulos2025learn}, and a union bound over the two certificates for AC-CP. The finite-sample version is of theoretical interest only: the range $b-a$ of the moment certificate is of order $nK$, so the Hoeffding bound is far too conservative for the sample sizes we consider. Our implementation uses the normal approximation and both folds in turn (cross-fitting), with a standard error that combines the two fold-wise variances. It is therefore justified asymptotically at best, and we report its empirical error rate in Section~\ref{sec:exp}. PI-CRC and PI-UCB remain the finite-sample methods. When units are known, the replicate certificate enters \textsc{Select} through per-bag values whose average over a unit is $R_u$, with whole units assigned to folds; the resulting guarantee concerns future bags of the calibrated units and is asymptotic in the number of bags per unit (Appendix~\ref{app:rc}).

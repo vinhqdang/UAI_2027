@@ -10,9 +10,12 @@ import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from llpcp.bags import form_bags  # noqa: E402
+from llpcp.bags import form_bags, make_cal_test  # noqa: E402
 from llpcp.methods import BagLayout  # noqa: E402
-from llpcp.sampling import T_MAX, T_MIN, certificates, cs_cert, cs_params, select_index, threshold_grid  # noqa: E402
+from llpcp.sampling import (  # noqa: E402
+    T_MAX, T_MIN, _unit_folds, certificates, cs_cert, cs_params, rc_values, sampling_all, select_index,
+    sm_ablation, threshold_grid,
+)
 from llpcp.worst_case import sets_to_masks, worst_best_counts  # noqa: E402
 
 
@@ -163,3 +166,99 @@ def test_finite_unit_bias_formula():
     pred = rho - (n - 1) / 2 * (np.sqrt(t) * (ga - g0) - (pi - p0) / np.sqrt(t)) ** 2 + extra
     assert extra >= 0
     assert abs(W.mean() - pred) < 5 * W.std() / np.sqrt(R)
+
+
+def test_rc_values_unbiased_iid_units():
+    rng = np.random.default_rng(7)
+    U, r, n = 400, 5, 6
+    pa = rng.uniform(0.1, 0.9, U)
+    q1 = rng.uniform(0.1, 0.9, U)
+    q0 = rng.uniform(0.1, 0.9, U)
+    a = (rng.random((U, r, n)) < pa[:, None, None]).astype(float)
+    b = (rng.random((U, r, n)) < np.where(a == 1, q1[:, None, None], q0[:, None, None])).astype(float)
+    psi, ok = rc_values(a.sum(-1).reshape(-1, 1), b.sum(-1).reshape(-1, 1), n, np.repeat(np.arange(U), r))
+    assert ok.all()
+    se = psi.reshape(U, r).mean(1).std(ddof=1) / np.sqrt(U)
+    rho = pa * q1
+    assert abs(psi.mean() - rho.mean()) <= 4 * se, (psi.mean(), rho.mean(), se)
+
+
+def test_rc_values_unbiased_finite_unit():
+    rng = np.random.default_rng(8)
+    M, r, n, R = 24, 4, 6, 20000
+    a = (rng.random(M) < 0.5).astype(float)
+    b = np.where(rng.random(M) < 0.7, a, 1 - a)
+    idx = np.argsort(rng.random((R, M)), axis=1).reshape(R, r, n)
+    A = a[idx].sum(-1).reshape(-1, 1)
+    B = b[idx].sum(-1).reshape(-1, 1)
+    psi, _ = rc_values(A, B, n, np.repeat(np.arange(R), r))
+    per = psi.reshape(R, r).mean(1)
+    se = per.std(ddof=1) / np.sqrt(R)
+    assert abs(per.mean() - (a * b).mean()) <= 4 * se, (per.mean(), (a * b).mean(), se)
+
+
+def test_rc_values_ok_mask_single_bag_units():
+    A = np.arange(10).reshape(5, 2) % 3
+    psi, ok = rc_values(A, np.ones((5, 2), dtype=int), 4, np.array([0, 0, 1, 2, 2]))
+    assert ok.tolist() == [True, True, False, True, True]
+    assert psi[2] == 0.0
+
+
+def test_unit_folds_keep_units_together():
+    unit = np.repeat(np.arange(20), [1, 2, 3, 4] * 5)
+    f1, f2 = _unit_folds(unit, 0)
+    assert np.all(f1 ^ f2)
+    assert f1.any() and f2.any()
+    for u in np.unique(unit):
+        assert len(np.unique(f1[unit == u])) == 1
+
+
+def test_form_bags_return_unit_keeps_default_output():
+    rng0 = np.random.default_rng(3)
+    N, K, n = 1000, 3, 5
+    Z = rng0.normal(size=(N, 4))
+    y = rng0.integers(0, K, N)
+    P = rng0.dirichlet(np.ones(K), N)
+    idx0, bag0 = form_bags("group", None, y, P, n, np.random.default_rng(9), Z=Z, ng=10)
+    idx1, bag1, unit = form_bags("group", None, y, P, n, np.random.default_rng(9), Z=Z, ng=10, return_unit=True)
+    assert np.array_equal(idx0, idx1) and np.array_equal(bag0, bag1)
+    assert len(unit) == bag1.max() + 1 and np.all(np.diff(unit) >= 0)
+    split = make_cal_test("group", None, y, P, n, np.random.default_rng(9), Z=Z, return_unit=True)
+    assert len(split["cal_unit"]) == split["m_cal"] and len(split["test_unit"]) == split["m_test"]
+
+
+def test_select_index_envelope_false_is_direct_walk():
+    rng = np.random.default_rng(10)
+    m, L, alpha, z = 12, 60, 0.1, 1.2816
+    Wc = 0.5 + 0.8 * np.linspace(0, 1, L)[:, None] + 0.1 * rng.normal(size=(L, m))
+    f1 = np.arange(m) < m // 2
+    f2 = ~f1
+    var = sum(te.sum() * Wc[:, te].var(1, ddof=1) for te in (f1, f2)) / m ** 2
+    lcb = Wc.mean(1) - z * np.sqrt(var)
+    expected = L - 1
+    if lcb[-1] >= 1 - alpha:
+        i = L - 1
+        while i > 0 and lcb[i - 1] >= 1 - alpha:
+            i -= 1
+        expected = i
+    got = select_index(Wc, None, f1, f2, alpha, z, use_hall=False, envelope=False)
+    assert got == expected and 0 < got < L - 1, (got, expected)
+
+
+def test_sampling_all_unit_keys_and_ablation_default():
+    rng = np.random.default_rng(11)
+    N, K, n = 800, 3, 4
+    P = rng.dirichlet(np.ones(K), N)
+    y = np.array([rng.choice(K, p=p) for p in P])
+    bag = np.repeat(np.arange(N // n), n)
+    counts = np.bincount(bag * K + y, minlength=(N // n) * K).reshape(-1, K)
+    full = sampling_all(P, bag, counts, 0.1, unit=np.arange(N // n) // 3)
+    assert {"rc_ucb", "ad3_ucb"} <= set(full)
+    ab = sm_ablation(P, bag, counts, 0.1)
+    assert set(ab) == {"sm_ucb", "sm_c0", "sm_c4", "sm_noenv", "sm_nocf"}
+    assert ab["sm_ucb"] == full["sm_ucb"]
+    # fewer than four units with two or more bags: replicate selection returns the last grid index
+    unit = np.arange(N // n)
+    unit[:6] = [0, 0, 1, 1, 2, 2]
+    few = sampling_all(P, bag, counts, 0.1, unit=unit)
+    assert few["rc_ucb"] == 1.0001

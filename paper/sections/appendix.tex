@@ -29,7 +29,13 @@ Let $\Lw_j(\lambda)=1-\underline m_j(\lambda)/n_j$, where $\underline m_j$ is co
 \P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\bigr)=\E\bigl[\ell_{m+1}(\lamhat)\bigr]\le\E\bigl[\Lw_{m+1}(\lamhat)\bigr]\le\alpha. \qquad\qed
 \]
 
-\subsection{Proof of Theorem~\ref{thm:pac}}
+\subsection{PAC validity of PI-UCB}
+\begin{theorem}[PAC validity]\label{thm:pac}
+If the bags are i.i.d., then with probability at least $1-\delta$ over the calibration bags,
+$\P\bigl(Y_{m+1,I}\notin C_{\lamhat}(X_{m+1,I})\mid O_{1:m}\bigr)\le\alpha$ for the threshold $\lamhat$ of PI-UCB.
+\end{theorem}
+The proof follows \citet{bates2021distribution} with Hoeffding's inequality \citep{hoeffding1963probability}. Our experiments form bags from a finite pool and split them at random, so the bags are exchangeable but not i.i.d., and the experiments with PI-UCB illustrate the theorem rather than verify it.
+
 
 Let $R(\lambda)=\E\Lw(\lambda)$. By dominated convergence, $R$ is non-increasing and right-continuous. Let $\lambda^*=\inf\{\lambda:R(\lambda)\le\alpha\}$, so that $R(\lambda^*)\le\alpha$ and $R(\lambda)>\alpha$ for all $\lambda<\lambda^*$. Write $c=\sqrt{\log(1/\delta)/(2m)}$. For any fixed $\lambda_0<\lambda^*$, the event $\lamhat\le\lambda_0$ implies $\hat R_m(\lambda_0)+c\le\alpha<R(\lambda_0)$. By Hoeffding's inequality, this has probability at most $\exp(-2mc^2)=\delta$. The events $\{\lamhat\le\lambda_0\}$ increase to $\{\lamhat<\lambda^*\}$ as $\lambda_0\uparrow\lambda^*$, so $\P(\lamhat<\lambda^*)\le\delta$. On the complementary event, $R(\lamhat)\le R(\lambda^*)\le\alpha$. Since the test bag is independent of the calibration bags, the conditional miscoverage is $\E[\ell_{m+1}(\lamhat)\mid O_{1:m}]\le R(\lamhat)\le\alpha$. \qed
 

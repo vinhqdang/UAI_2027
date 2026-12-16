@@ -61,7 +61,7 @@ def _folds(m, seed):
     return f1, ~f1
 
 
-def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True):
+def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True, c=1.0):
     """CS and Hall certificates of every bag at every grid threshold.
 
     S : (N, K) scores 1 - p of the calibration instances; bag : (N,) bag ids in 0..m-1;
@@ -83,7 +83,7 @@ def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True):
     for i, lam in enumerate(grid):
         A = np.zeros((m, K), dtype=np.int64)
         np.add.at(A, bag, (S <= lam).astype(np.int64))
-        params = [cs_params(A[tr], counts[tr], n) for tr in (f1, f2)]
+        params = [cs_params(A[tr], counts[tr], n, c) for tr in (f1, f2)]
         for k, (tr, ev) in enumerate(((f1, f2), (f2, f1))):
             Wc[i, ev] = cs_cert(A[ev], counts[ev], n, *params[k])
             Wtr[i, tr] = cs_cert(A[tr], counts[tr], n, *params[k])
@@ -104,7 +104,15 @@ def certificates(S, bag, counts, n, grid, f1, f2, hall_every=4, need_hall=True):
     return Wc, Wtr, Hcomp[pos]
 
 
-def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None):
+def _walk(lcb, thr):
+    """Lowest index of the run of passing grid points that starts at the top; L-1 if the top fails."""
+    i = len(lcb) - 1
+    while i > 0 and lcb[i - 1] >= thr:
+        i -= 1
+    return i if lcb[i] >= thr else len(lcb) - 1
+
+
+def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None, envelope=True):
     """Index of the chosen threshold on the grid (L-1 if no threshold meets the target).
 
     Wc, Hc : (L, mc) certificates of the mc calibration bags on the ascending grid; Hc may be None
@@ -113,12 +121,16 @@ def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None)
     the evaluation fold), otherwise from Wc. Values used on the evaluation fold always come from
     Wc / Hc. For each evaluation fold the certificate (CS or Hall, at any index up to i) with the
     best training-fold score is used at grid index i; the lower bound mean - z * std / sqrt(mc) is
-    then walked down from the largest threshold.
+    then walked down from the largest threshold. With envelope=False the value at index i is
+    simply Wc[i] on the evaluation fold (no selection among indices).
     """
     L, mc = Wc.shape
     V = np.zeros((L, mc))
     W_sc = Wc if Wtr is None else Wtr
     for tr, te in ((f1, f2), (f2, f1)):
+        if not envelope:
+            V[:, te] = Wc[:, te]
+            continue
         sc_w = W_sc[:, tr].mean(1) - W_sc[:, tr].std(1) / math.sqrt(tr.sum()) if use_cs else np.full(L, -np.inf)
         sc_h = Hc[:, tr].mean(1) if use_hall else np.full(L, -np.inf)
         best, src = -np.inf, (Wc, 0)
@@ -131,11 +143,21 @@ def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None)
 
     # standard error of the cross-fitted mean: fold-wise variances (fold means may differ)
     var = sum(te.sum() * V[:, te].var(1, ddof=1) for te in (f1, f2)) / mc ** 2
-    lcb = V.mean(1) - z * np.sqrt(var)
-    i = L - 1
-    while i > 0 and lcb[i - 1] >= 1 - alpha:
-        i -= 1
-    return i if lcb[i] >= 1 - alpha else L - 1
+    return _walk(V.mean(1) - z * np.sqrt(var), 1 - alpha)
+
+
+def _select_insample(W, alpha, z):
+    """CS selection without cross-fitting (sm_nocf): envelope scores and bound use the same bags."""
+    L, m = W.shape
+    sc = W.mean(1) - W.std(1) / math.sqrt(m)
+    src = np.zeros(L, dtype=np.int64)
+    b = 0
+    for i in range(L):
+        if sc[i] > sc[b]:
+            b = i
+        src[i] = b
+    V = W[src]
+    return _walk(V.mean(1) - z * V.std(1, ddof=1) / math.sqrt(m), 1 - alpha)
 
 
 def _setup(probs_cal, bag_index, counts, seed):
@@ -187,16 +209,76 @@ def ad_ucb(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=
     return _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, norm.ppf(1.0 - delta / 2))
 
 
-def sampling_all(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0):
+def rc_values(A, B, n, unit):
+    """Replicate certificate psi_j of every bag, built from the other bags of its unit.
+
+    A, B : (m, K) per-bag counts; n : bag size; unit : (m,) unit id of each bag.
+    Returns (psi, ok): ok marks bags whose unit has at least two bags, psi is 0 elsewhere.
+    """
+    A = np.asarray(A, dtype=float)
+    B = np.asarray(B, dtype=float)
+    unit = np.asarray(unit, dtype=np.int64)
+    U = int(unit.max()) + 1
+    r = np.bincount(unit, minlength=U).astype(float)
+    rr = np.maximum(r, 2.0)
+    sA = np.zeros((U, A.shape[1]))
+    sB = np.zeros((U, A.shape[1]))
+    sAB = np.zeros((U, A.shape[1]))
+    np.add.at(sA, unit, A)
+    np.add.at(sB, unit, B)
+    np.add.at(sAB, unit, A * B)
+    O = (sA * sB - sAB) / (rr * (rr - 1))[:, None]
+    ru = rr[unit][:, None]
+    Al = (sA[unit] - A) / (ru - 1)
+    Bl = (sB[unit] - B) / (ru - 1)
+    psi = (A * B / n - (n - 1) / n ** 2 * (A * Bl + Al * B - O[unit])).sum(1)
+    ok = r[unit] >= 2
+    return np.where(ok, psi, 0.0), ok
+
+
+def replicate_certificates(S, bag, counts, n, grid, unit):
+    """Replicate certificates of every bag at every grid threshold: (len(grid), m) values and the ok mask."""
+    S = np.asarray(S, dtype=float)
+    bag = np.asarray(bag, dtype=np.int64)
+    counts = np.asarray(counts, dtype=np.int64)
+    m, K = counts.shape
+    Rc = np.zeros((len(grid), m))
+    for i, lam in enumerate(grid):
+        A = np.zeros((m, K), dtype=np.int64)
+        np.add.at(A, bag, (S <= lam).astype(np.int64))
+        Rc[i], ok = rc_values(A, counts, n, unit)
+    return Rc, ok
+
+
+def _unit_folds(unit, seed):
+    """Random half split of the units, as boolean masks over the bags (all bags of a unit share a fold)."""
+    _, inv = np.unique(np.asarray(unit, dtype=np.int64), return_inverse=True)
+    U = int(inv.max()) + 1
+    fu = np.zeros(U, dtype=bool)
+    fu[np.random.default_rng(seed).permutation(U)[: U // 2]] = True
+    return fu[inv], ~fu[inv]
+
+
+def _rc_index(Rc, ok, unit, alpha, z, seed):
+    """Replicate-certificate selection with unit folds; the last index if fewer than 4 units have two bags."""
+    if len(np.unique(unit[ok])) < 4:
+        return Rc.shape[0] - 1
+    f1, f2 = _unit_folds(unit, seed)
+    return select_index(Rc[:, ok], None, f1[ok], f2[ok], alpha, z, use_hall=False, Wtr=None)
+
+
+def sampling_all(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0, unit=None):
     """sm_crc, sm_ucb, ad_crc, ad_ucb, wc_crc and wc_ucb computed from one set of certificates.
 
     wc_* use the worst-case (Hall) certificate alone through the same selection procedure.
+    With unit (unit id per calibration bag) also rc_ucb (replicate certificate alone) and
+    ad3_ucb (smallest threshold of the CS, Hall and replicate selections at level delta / 3).
     """
     S, bag, counts, n, f1, f2 = _setup(P_cal, bag_cal, counts_cal, seed)
     grid = threshold_grid(S)
     Wc, Wtr, Hc = certificates(S, bag, counts, n, grid, f1, f2)
     z = norm.ppf(1.0 - delta)
-    return {
+    out = {
         "sm_crc": float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False, Wtr=Wtr)]),
         "sm_ucb": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)]),
         "ad_crc": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, 0.0),
@@ -204,6 +286,35 @@ def sampling_all(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0):
         "wc_crc": float(grid[select_index(Wc, Hc, f1, f2, alpha, 0.0, use_cs=False, use_hall=True)]),
         "wc_ucb": float(grid[select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False, use_hall=True)]),
     }
+    if unit is not None:
+        unit = np.asarray(unit, dtype=np.int64)
+        Rc, ok = replicate_certificates(S, bag, counts, n, grid, unit)
+        z3 = norm.ppf(1.0 - delta / 3)
+        i_rc = _rc_index(Rc, ok, unit, alpha, z, seed)
+        i_cs = select_index(Wc, None, f1, f2, alpha, z3, use_hall=False, Wtr=Wtr)
+        i_wc = select_index(Wc, Hc, f1, f2, alpha, z3, use_cs=False)
+        out["rc_ucb"] = float(grid[i_rc])
+        out["ad3_ucb"] = float(grid[min(i_cs, i_wc, _rc_index(Rc, ok, unit, alpha, z3, seed))])
+    return out
+
+
+def sm_ablation(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0):
+    """CS-only selection (sm_ucb) and its ablations, all at level z = norm.ppf(1 - delta)."""
+    S, bag, counts, n, f1, f2 = _setup(P_cal, bag_cal, counts_cal, seed)
+    grid = threshold_grid(S)
+    z = norm.ppf(1.0 - delta)
+    Wc, Wtr, _ = certificates(S, bag, counts, n, grid, f1, f2, need_hall=False)
+    out = {
+        "sm_ucb": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)]),
+        "sm_noenv": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr, envelope=False)]),
+    }
+    for key, c in (("sm_c0", 0.0), ("sm_c4", 4.0)):
+        Wc, Wtr, _ = certificates(S, bag, counts, n, grid, f1, f2, need_hall=False, c=c)
+        out[key] = float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)])
+    allb = np.ones(len(f1), dtype=bool)
+    Wa, _, _ = certificates(S, bag, counts, n, grid, allb, allb, need_hall=False)
+    out["sm_nocf"] = float(grid[_select_insample(Wa, alpha, z)])
+    return out
 
 
 def labelled_reference(P_cal, y_cal, bag_cal, alpha, delta=0.1, seed=0):

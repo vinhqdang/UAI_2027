@@ -36,6 +36,21 @@ The bracket is non-negative: by the inequality of arithmetic and geometric means
 \end{align*}
 Replacing $\hat\gamma^{(2)}$ by $c_M\hat\gamma^{(2)}+\hat\gamma/M$ (and likewise for $\pi$), $\tfrac1nAN$ by $\frac{M-1}{M-n}\tfrac1nAN$ and the factor $(n-1)$ by $\frac{(n-1)M}{M-n}$ in the definition of $W_\theta$ yields a certificate $W^{(M)}_\theta$ with $\E W^{(M)}_\theta=\mathrm{Cov}(\lambda)-\frac{(n-1)M}{2(M-n)}\sum_k\E(\sqrt{t_k}(\gamma_k-g_k)-(\pi_k-q_k)/\sqrt{t_k})^2$. Its slack and its variance grow without bound as $M\downarrow n$: a census carries no sampling information, and only the worst-case certificate remains.
 
+\subsection{Proof of Proposition~\ref{prop:rc} and calibration with replicates}\label{app:rc}
+Fix $\lambda$, a class $k$ and a unit $u$, condition on $P_u$, and write $a_{ji}=\1\{k\in C_\lambda(X_{ji})\}$ and $b_{ji}=\1\{Y_{ji}=k\}$. In both sampling schemes of the proposition, the instances that fall into the bags of $u$ are exchangeable: they are i.i.d., or they are a uniformly random ordered subset of a finite unit. Hence $\E[a_{ji}b_{ji}]=\rho_k$ for every instance, and $\E[a_{ji}b_{j'i'}]=c_k$ is the same number for every pair of distinct instances, whether they lie in the same bag or in two bags of the unit. (For i.i.d.\ sampling $c_k=\gamma_k\pi_k$; for a finite unit of size $M$, $c_k=(M\gamma_k\pi_k-\rho_k)/(M-1)$.) The product $A_{jk}N_{jk}$ has $n$ diagonal and $n(n-1)$ off-diagonal terms, and $A_{jk}N_{j'k}$ with $j\ne j'$ has $n^2$ terms on distinct instances, so
+\[
+\E[D_{uk}]=n\rho_k+n(n-1)c_k,\qquad \E[O_{uk}]=n^2c_k ,
+\]
+and $\E[D_{uk}/n-(n-1)O_{uk}/n^2]=\rho_k$. Summing over $k$ gives the claim. \qed
+
+\paragraph{Calibration.}
+The replicate certificate is an average over the bags of a unit of the values
+\begin{align*}
+\psi_j=\sum_k\Bigl[&\tfrac1nA_{jk}N_{jk}-\tfrac{n-1}{n^2}\bigl(A_{jk}\bar N^{(-j)}_{k}\\
+&+\bar A^{(-j)}_{k}N_{jk}-O_{uk}\bigr)\Bigr],
+\end{align*}
+where $\bar A^{(-j)}_k$ and $\bar N^{(-j)}_k$ are averages over the other bags of the unit. Indeed, the average over $j$ of $A_{jk}\bar N^{(-j)}_k$ and that of $\bar A^{(-j)}_kN_{jk}$ both equal $O_{uk}$, so that the average of $\psi_j$ over the bags of $u$ is $R_u$. The $\psi_j$ are the first-order influence values of the $U$-statistic $R_u$, and their sample variance estimates the variance of $\sqrt{r_u}R_u$ when $r_u$ is large. RC-CP runs \textsc{Select} on the values $\psi_j(\lambda)$ of all bags whose unit has at least two calibration bags, with whole units assigned to folds. The target is the coverage $\sum_uw_uP_u(Y\in C_\lambda(X))$ on the calibrated units, with weights $w_u$ proportional to their numbers of calibration bags. The guarantee is therefore \emph{design-based}: it concerns future bags of the units seen in calibration, in these proportions, and is asymptotic in the number of bags per unit. A statement about new units requires i.i.d.\ units and a variance estimate at the level of units, which is much larger when units are few. AC-CP+U returns the smallest of the thresholds of the three certificates, each selected at level $\delta/3$.
+
 \subsection{Proof of Theorem~\ref{thm:adaptive}}
 Consider one call of \textsc{Select} with certificate $c$ and level $\delta'$, and condition on the bags used for fitting. For each grid point $\lambda_\ell$ the index $\ell'\le\ell$ and, for $c=W$, the parameters $\hat\theta_{\ell'}$ are then fixed, and the values $V_j(\lambda_\ell)$ on the $m_2$ evaluation bags are i.i.d. If $c=W$, Theorem~\ref{thm:cert} gives $\E V_j(\lambda_\ell)\le\mathrm{Cov}(\lambda_{\ell'})$. If $c=H$, then $V_j(\lambda_\ell)=1-\Lw_j(\lambda_{\ell'})$ is at most the true coverage of bag $j$ at $\lambda_{\ell'}$ pointwise, so the same inequality holds without Assumption~\ref{ass:sample}. Since the sets are nested, $\mathrm{Cov}(\lambda_{\ell'})\le\mathrm{Cov}(\lambda_\ell)$. Therefore $\E V_j(\lambda_\ell)\le\mathrm{Cov}(\lambda_\ell)$ for all $\ell$.
 
@@ -67,6 +82,35 @@ The moment certificate costs $O(nK)$ per bag and threshold. The Hall formula tak
 \small
 \input{tables/tab_sampling_viol_ds}
 \end{table}
+
+\subsection{Replicated units, slack and ablations}
+\begin{table}[h]
+\centering
+\caption{Group-sample bags with known units, $n=8$, $\alpha=0.1$ (30 repetitions). RC-CP and AC-CP+U use the unit of each bag. The last column is the percentage of runs of AC-CP+U with test coverage below $0.9$. Bold: smallest sets among the label-free methods with mean coverage at least $0.9$.}
+\label{tab:units}
+\small\setlength{\tabcolsep}{3.5pt}
+\input{tables/tab_units}
+\end{table}
+
+\begin{table}[h]
+\centering
+\caption{Population quantities of the group-sample regime at the oracle threshold, computed with the hidden labels (means over 10 repetitions). Slack: the minimal slack \eqref{eq:slack} of the moment certificate at $n=8$, in units of coverage. Bound: its identified upper bound $2(n-1)\sum_k\mathrm{sd}(\gamma_k)\mathrm{sd}(\pi_k)$. Corr.: correlation of $\gamma_k$ and $\pi_k$ across units, averaged over classes with weights $\mathrm{sd}(\gamma_k)\mathrm{sd}(\pi_k)$.}
+\label{tab:slack}
+\small
+\input{tables/tab_slack}
+\end{table}
+
+Table~\ref{tab:slack} explains the two groups of datasets in Section~\ref{sec:exp}. The prevalence of a class and the rate at which it enters prediction sets are almost perfectly correlated across units (0.97--1.00), so the slack is a small fraction of its identified bound, which is vacuous in every case: the data alone cannot show that the slack is small. Even so, a slack of 0.04--0.05 means that a threshold is certified only if its coverage is about 0.95, and on Satimage and Covertype such thresholds give sets no smaller than those of the worst-case certificate. The slack is neither ordered by model accuracy nor by unit size.
+
+\begin{table}[h]
+\centering
+\caption{Ablation of SC-CP at $n=8$ (30 repetitions): shrinkage of $t_k$ removed ($c=0$) or multiplied by four ($c=4$), no monotone envelope, and no cross-fitting (parameters, envelope and bound from the same bags). Viol.: percentage of runs with test coverage below $0.9$.}
+\label{tab:ablation}
+\scriptsize\setlength{\tabcolsep}{2.5pt}
+\input{tables/tab_ablation}
+\end{table}
+
+Table~\ref{tab:ablation} varies the design choices of \textsc{Select} for the moment certificate. Here $c$ multiplies the two shrinkage terms in $t_k$ (Appendix~\ref{app:impl}; $c=1$ is the default). Without shrinkage the certificate is too noisy to certify anything on random bags, while $c=4$ changes little: the method needs the shrinkage but is not sensitive to its amount. Without the envelope the selection fails on group-sample bags of Pendigits and is worse on random bags of Satimage and Pendigits: at the top of the grid all sets are full, $t_k$ is clipped, and the certificate of the full set falls below $1-\alpha$, which stops the walk at its first step (on group-sample bags of Pendigits the certificate of the full set averages 0.86). The variant without cross-fitting gives sets at most as large as the default, markedly smaller on random bags of Satimage (1.01 against 1.17, with 241 calibration bags), and its error rate is not higher in these six cells (0--10\%). It has no guarantee, since parameters and envelope are fitted on the bags that are tested, so we keep cross-fitting as the default; the comparison shows what the guarantee costs when bags are few.
 
 \subsection{Number of bags}
 \begin{figure}[h]

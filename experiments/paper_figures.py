@@ -30,8 +30,8 @@ plt.rcParams.update({
 # Okabe-Ito palette
 COL = {"oracle": "#000000", "pi_crc": "#D55E00", "pi_ucb": "#E69F00", "pseudo": "#0072B2",
        "soft": "#56B4E9", "mixreg": "#009E73"}
-NAME = {"oracle": "Oracle (labels)", "pi_crc": "PI-CRC (ours)", "pi_ucb": "PI-UCB (ours)",
-        "pseudo": "Pseudo-label", "soft": "Soft-label", "mixreg": "Mixture reg."}
+NAME = {"oracle": "Oracle", "pi_crc": "PI-CRC", "pi_ucb": "PI-UCB",
+        "pseudo": "Pseudo", "soft": "Soft", "mixreg": "Mix.-reg."}
 DSN = {"satimage": "Satimage", "pendigits": "Pendigits", "covertype": "Covertype",
        "fashion": "Fashion-MNIST", "synthetic": "Synthetic", "satimage_weak": "Satimage",
        "covertype_weak": "Covertype", "fashion_weak": "Fashion-MNIST"}
@@ -191,7 +191,7 @@ def timing_table(df, path):
     cols = [c for c in ["zeta", "maxflow_loop"] if c in g.columns]
     g = g[cols].dropna()
     lines = [r"\begin{tabular}{rr" + "r" * len(cols) + "}", r"\toprule",
-             r"$K$ & $n$ & " + " & ".join({"zeta": "Zeta (ours)", "maxflow_loop": "Max-flow",
+             r"$K$ & $n$ & " + " & ".join({"zeta": "Zeta", "maxflow_loop": "Max-flow",
                                              "brute": "Enumeration"}[c] for c in cols) + r" \\", r"\midrule"]
     for (K, n), row in g.iterrows():
         vals = ["--" if pd.isna(row[c]) else f"{row[c]:.4f}" for c in cols]
@@ -279,10 +279,14 @@ def extra_main():
 
 SAMP_NAME = {"oracle": "Oracle", "lab_crc": "Labeled (mean)", "lab_ucb": "Labeled", "sm_crc": "SC-CP (mean)",
              "sm_ucb": "SC-CP", "ad_crc": "AC-CP (mean)", "ad_ucb": "AC-CP", "wc_crc": "WC-CP (mean)",
-             "wc_ucb": "WC-CP", "pi_crc": "PI-CRC", "pi_ucb": "PI-UCB", "mixreg": "Mix.-reg.",
-             "pseudo": "Pseudo", "soft": "Soft"}
+             "wc_ucb": "WC-CP", "rc_ucb": "RC-CP", "ad3_ucb": "AC-CP+U", "pi_crc": "PI-CRC", "pi_ucb": "PI-UCB",
+             "mixreg": "Mix.-reg.", "pseudo": "Pseudo", "soft": "Soft", "sm_c0": "$c=0$", "sm_c4": "$c=4$",
+             "sm_noenv": "No envelope", "sm_nocf": "No cross-fit."}
 SAMP_COL = {"oracle": "#000000", "lab_ucb": "#888888", "mixreg": "#009E73", "pi_crc": "#D55E00",
-            "pi_ucb": "#E69F00", "sm_ucb": "#0072B2", "ad_ucb": "#CC79A7", "wc_ucb": "#E69F00"}
+            "pi_ucb": "#E69F00", "sm_ucb": "#0072B2", "ad_ucb": "#CC79A7", "wc_ucb": "#E69F00",
+            "rc_ucb": "#44AA99", "ad3_ucb": "#882255"}
+DS_COL = {"satimage": "#0072B2", "pendigits": "#009E73", "covertype": "#D55E00", "fashion": "#E69F00",
+          "synthetic": "#56B4E9"}
 SAMP_REGS = ["random", "group", "cluster", "predclass"]
 TAB_METHODS = ["oracle", "lab_ucb", "mixreg", "wc_ucb", "sm_ucb", "ad_ucb"]
 TAB_BOLD = ["mixreg", "wc_ucb", "sm_ucb", "ad_ucb"]
@@ -497,6 +501,154 @@ def fig_sampling_nsweep(df, path):
     plt.close(fig)
 
 
+UNIT_BARS = ["lab_ucb", "wc_ucb", "ad_ucb", "ad3_ucb"]
+UNIT_TAB = ["lab_ucb", "wc_ucb", "sm_ucb", "ad_ucb", "rc_ucb", "ad3_ucb"]
+ABL_TAB = ["lab_ucb", "sm_ucb", "sm_c0", "sm_c4", "sm_noenv", "sm_nocf"]
+
+
+def _ratio_axis(ax, vals, top=1.1):
+    """Log y axis for size ratios: limits from the data, readable ticks, reference line at 1."""
+    vals = np.asarray(vals, dtype=float)
+    lo, hi = min(0.9, 0.95 * np.nanmin(vals)), top * np.nanmax(vals)
+    ax.set_yscale("log")
+    ax.set_ylim(lo, hi)
+    ax.yaxis.set_major_locator(ticker.FixedLocator([t for t in (0.5, 0.7, 1, 1.5, 2, 3, 5, 7, 10, 15, 20)
+                                                    if lo <= t <= hi]))
+    ax.yaxis.set_major_formatter(ticker.FormatStrFormatter("%g"))
+    ax.yaxis.set_minor_formatter(ticker.NullFormatter())
+    ax.yaxis.set_minor_locator(ticker.NullLocator())
+
+
+def fig_units(df, path):
+    """Left: size / oracle at n=8 per dataset. Right: size / oracle over bag size n (AC-CP, AC-CP+U)."""
+    df = df[df.regime == "group"]
+    g = df.groupby(["dataset", "n", "method"])["size"].mean().unstack("method")
+    rel = g.div(g["oracle"], axis=0)
+    fig, axes = plt.subplots(1, 2, figsize=(3.3, 2.3), gridspec_kw=dict(width_ratios=[1.5, 1]))
+    ax = axes[0]
+    ds8 = [d for d in _ds_order(df) if (d, 8) in rel.index]
+    x, w = np.arange(len(ds8)), 0.2
+    for j, m in enumerate(UNIT_BARS):
+        vals = np.array([rel.loc[(d, 8), m] for d in ds8])
+        ax.bar(x + (j - 1.5) * w, vals - 1, width=w, bottom=1, color=SAMP_COL[m], label=SAMP_NAME[m])
+    ax.axhline(1.0, ls="--", lw=0.7, color="grey")
+    ax.set_xticks(x)
+    ax.set_xticklabels([DSN[d] for d in ds8], rotation=30, ha="right")
+    ax.set_ylabel("size / oracle size")
+    _ratio_axis(ax, [rel.loc[(d, 8), m] for d in ds8 for m in UNIT_BARS])
+    ax = axes[1]
+    for d in _ds_order(df):
+        if d not in set(rel.index.get_level_values("dataset")):
+            continue
+        h = rel.xs(d, level="dataset").sort_index()
+        for m, ls in (("ad_ucb", "--"), ("ad3_ucb", "-")):
+            ax.plot(h.index, h[m], ls=ls, marker="o", ms=2.5, color=DS_COL[d], lw=1.0)
+    ax.axhline(1.0, ls="--", lw=0.7, color="grey")
+    ax.set_xscale("log", base=2)
+    ax.set_xticks([4, 8, 16, 32])
+    ax.xaxis.set_major_formatter(ticker.FixedFormatter(["4", "8", "16", "32"]))
+    ax.xaxis.set_minor_formatter(ticker.NullFormatter())
+    ax.set_xlabel("bag size $n$")
+    lines_rel = rel.reindex(columns=["ad_ucb", "ad3_ucb"]).dropna()
+    _ratio_axis(ax, lines_rel.values.ravel(), top=1.6)
+    ax.legend(handles=[Line2D([], [], color="black", ls="--", lw=1.0, label=SAMP_NAME["ad_ucb"]),
+                       Line2D([], [], color="black", ls="-", lw=1.0, label=SAMP_NAME["ad3_ucb"])],
+              frameon=False, fontsize=5.5, loc="upper left", handlelength=1.8)
+    fig.legend(handles=[Line2D([], [], color=DS_COL[d], lw=1.5, label=DSN[d]) for d in _ds_order(df)],
+               loc="lower right", ncol=3, frameon=False, bbox_to_anchor=(1.0, -0.12), fontsize=5.5,
+               handlelength=1.2, columnspacing=0.8)
+    handles = [Line2D([], [], color=SAMP_COL[m], marker="s", ms=3, lw=0, label=SAMP_NAME[m]) for m in UNIT_BARS]
+    fig.legend(handles=handles, loc="upper center", ncol=4, frameon=False, bbox_to_anchor=(0.5, 1.0),
+               columnspacing=0.9, handletextpad=0.3, fontsize=6)
+    for a in axes:
+        a.tick_params(length=2)
+    fig.tight_layout(rect=(0, 0, 1, 0.9), w_pad=0.6)
+    fig.savefig(path, bbox_inches="tight")
+    plt.close(fig)
+
+
+def _viol_pct(x):
+    return str(int(np.floor(100 * (x < TARGET - 1e-9).mean() + 0.5))) + r"\%"
+
+
+def tab_units(df, path):
+    df = df[(df.n == 8) & (df.regime == "group")]
+    g = df.groupby(["dataset", "method"]).agg(cov=("coverage", "mean"), size=("size", "mean")).reset_index()
+    M = UNIT_TAB
+    lines = [r"\begin{tabular}{l" + "rr" * len(M) + "r}", r"\toprule",
+             "Data & " + " & ".join(r"\multicolumn{2}{c}{" + SAMP_NAME[m] + "}" for m in M) + r" & viol \\",
+             "".join(r"\cmidrule(lr){%d-%d}" % (2 + 2 * i, 3 + 2 * i) for i in range(len(M))),
+             " & " + " & ".join("Cov. & Size" for _ in M) + r" & \\", r"\midrule"]
+    for d in _ds_order(df):
+        vals = {m: (float(r["cov"].iloc[0]), float(r["size"].iloc[0]))
+                for m in M for r in [g[(g.dataset == d) & (g.method == m)]] if not r.empty}
+        free = [s for m, (c, s) in vals.items() if m != "lab_ucb" and c >= TARGET]
+        best = min(free) if free else None
+        cells = []
+        for m in M:
+            if m not in vals:
+                cells += ["--", "--"]
+                continue
+            c, s = vals[m]
+            cs = f"{c:.3f}"
+            if c < TARGET:
+                cs = r"\textcolor{red}{" + cs + "}"
+            ss = f"{s:.2f}"
+            if m != "lab_ucb" and c >= TARGET and s == best:
+                ss = r"\textbf{" + ss + "}"
+            cells += [cs, ss]
+        sub = df[(df.dataset == d) & (df.method == "ad3_ucb")]
+        viol = _viol_pct(sub.coverage) if not sub.empty else "--"
+        lines.append(DSN[d] + " & " + " & ".join(cells) + " & " + viol + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def tab_ablation(df, path):
+    df = df[df.n == 8]
+    g = df.groupby(["dataset", "regime", "method"]).agg(
+        cov=("coverage", "mean"), size=("size", "mean"), viol=("coverage", _viol_pct)).reset_index()
+    M = ABL_TAB
+    lines = [r"\begin{tabular}{ll" + "rrr" * len(M) + "}", r"\toprule",
+             r" & & " + " & ".join(r"\multicolumn{3}{c}{" + SAMP_NAME[m] + "}" for m in M) + r" \\",
+             "".join(r"\cmidrule(lr){%d-%d}" % (3 + 3 * i, 5 + 3 * i) for i in range(len(M))),
+             r"Data & Bags" + " & Cov. & Size & Viol." * len(M) + r" \\", r"\midrule"]
+    datasets = _ds_order(df)
+    for d in datasets:
+        regs = [r for r in ["random", "group"] if not df[(df.dataset == d) & (df.regime == r)].empty]
+        for k, r in enumerate(regs):
+            cells = []
+            for m in M:
+                row = g[(g.dataset == d) & (g.regime == r) & (g.method == m)]
+                if row.empty:
+                    cells += ["--", "--", "--"]
+                    continue
+                c = float(row["cov"].iloc[0])
+                cs = f"{c:.3f}"
+                if c < TARGET:
+                    cs = r"\textcolor{red}{" + cs + "}"
+                cells += [cs, f"{float(row['size'].iloc[0]):.2f}", row["viol"].iloc[0]]
+            dn = (r"\multirow{%d}{*}{" % len(regs) + DSN[d] + "}") if k == 0 else ""
+            lines.append(dn + " & " + REG[r] + " & " + " & ".join(cells) + r" \\")
+        lines.append(r"\midrule" if d != datasets[-1] else r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
+def tab_slack(df, path):
+    g = df.groupby("dataset").agg(acc=("acc", "mean"), unit_size=("unit_size", "mean"),
+                                  slack=("slack_per_n", "mean"), bound=("bound_per_n", "mean"),
+                                  corr=("corr_mean", "mean")).reset_index()
+    lines = [r"\begin{tabular}{lrrrrr}", r"\toprule",
+             r"Data & Model acc. & Mean unit size & Slack ($n=8$) & Bound ($n=8$) & Mean corr. \\", r"\midrule"]
+    for d in _ds_order(g):
+        h = g[g.dataset == d].iloc[0]
+        lines.append(DSN[d] + f" & {h.acc:.3f} & {h.unit_size:.1f} & {7 * h.slack:.3f} & {7 * h.bound:.3f} & "
+                     f"{h['corr']:.2f}" + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}"]
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
 def print_summary(df, name):
     df = df[df.n == 8]
     order = [m for m in SAMP_NAME if m in set(df.method)]
@@ -520,6 +672,9 @@ def sampling_main(argv=None):
     ap.add_argument("--main", default=os.path.join(RES, "E8_sampling_main.csv"), help="E8 main CSV")
     ap.add_argument("--msweep", default=os.path.join(RES, "E10_sampling_msweep.csv"), help="E10 m-sweep CSV")
     ap.add_argument("--nsweep", default=os.path.join(RES, "E9_sampling_nsweep.csv"), help="E9 n-sweep CSV")
+    ap.add_argument("--units", default=os.path.join(RES, "E11_units.csv"), help="E11 unit-sampling CSV")
+    ap.add_argument("--ablation", default=os.path.join(RES, "E12_ablation.csv"), help="E12 ablation CSV")
+    ap.add_argument("--slack", default=os.path.join(RES, "E13_slack.csv"), help="E13 slack CSV")
     ap.add_argument("--outdir", default=None,
                     help="write tab_*.tex and fig_*.pdf here instead of paper/tables and paper/figures")
     args = ap.parse_args(argv)
@@ -545,6 +700,15 @@ def sampling_main(argv=None):
     e9 = _read_partial(args.nsweep)
     if e9 is not None:
         fig_sampling_nsweep(e9, os.path.join(fig_dir, "fig_sampling_nsweep.pdf"))
+    e11 = _read_partial(args.units)
+    if e11 is not None:
+        fig_units(e11, os.path.join(fig_dir, "fig_units.pdf"))
+        tab_units(e11, os.path.join(tab_dir, "tab_units.tex"))
+    e12 = _read_partial(args.ablation)
+    if e12 is not None:
+        tab_ablation(e12, os.path.join(tab_dir, "tab_ablation.tex"))
+    if os.path.exists(args.slack):
+        tab_slack(pd.read_csv(args.slack), os.path.join(tab_dir, "tab_slack.tex"))
 
 
 if __name__ == "__main__":

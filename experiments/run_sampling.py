@@ -7,6 +7,9 @@ Examples
     python experiments/run_sampling.py --exp main --reps 10
     python experiments/run_sampling.py --exp nsweep --reps 10 --jobs 4
     python experiments/run_sampling.py --exp msweep --reps 10 --out results/sampling_msweep.csv
+    python experiments/run_sampling.py --exp units --reps 10 --jobs 4
+    python experiments/run_sampling.py --exp ablation --reps 10
+    python experiments/run_sampling.py --exp slack --reps 10
 """
 
 import argparse
@@ -22,20 +25,23 @@ from joblib import Parallel, delayed
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, PROJECT_ROOT)
 
-from llpcp.bags import make_cal_test, pool_embedding  # noqa: E402
+from llpcp.bags import form_bags, make_cal_test, pool_embedding  # noqa: E402
 from llpcp.data import DATASETS, get_model_probs  # noqa: E402
-from llpcp.methods import METHOD_FUNCS  # noqa: E402
-from llpcp.sampling import labelled_reference, sampling_all  # noqa: E402
+from llpcp.methods import METHOD_FUNCS, oracle  # noqa: E402
+from llpcp.sampling import labelled_reference, sampling_all, sm_ablation  # noqa: E402
 
 REGIMES = ["random", "group", "cluster", "predclass"]
 ALPHA = 0.1
 DELTA = 0.1
 LABELLED = {"lab_crc", "lab_ucb"}
-SAMPLING = {"sm_crc", "sm_ucb", "ad_crc", "ad_ucb", "wc_crc", "wc_ucb"}
+SAMPLING = {"sm_crc", "sm_ucb", "ad_crc", "ad_ucb", "wc_crc", "wc_ucb", "rc_ucb", "ad3_ucb"}
+ABLATION_EXTRA = {"sm_c0", "sm_c4", "sm_noenv", "sm_nocf"}  # sm_ablation computes these and sm_ucb
 ALL_METHODS = ["oracle", "lab_crc", "lab_ucb", "sm_crc", "sm_ucb", "ad_crc", "ad_ucb", "wc_crc", "wc_ucb",
                "pi_crc", "pi_ucb", "mixreg", "pseudo", "soft"]
 MSWEEP_METHODS = ["oracle", "lab_ucb", "sm_ucb", "ad_ucb", "wc_ucb", "pi_ucb", "mixreg"]
 MSWEEP_SIZES = [100, 200, 400, 800, 1600]
+UNIT_METHODS = ["oracle", "lab_ucb", "wc_ucb", "sm_ucb", "ad_ucb", "rc_ucb", "ad3_ucb", "mixreg"]
+ABLATION_METHODS = ["oracle", "lab_ucb", "sm_ucb", "sm_c0", "sm_c4", "sm_noenv", "sm_nocf"]
 
 EXPERIMENTS = {
     "main": dict(datasets=DATASETS, ns=[8], regimes=REGIMES,
@@ -44,6 +50,11 @@ EXPERIMENTS = {
                    methods=ALL_METHODS, sizes=None),
     "msweep": dict(datasets=["fashion", "covertype"], ns=[8], regimes=["random", "group"],
                    methods=MSWEEP_METHODS, sizes=MSWEEP_SIZES),
+    "units": dict(datasets=DATASETS, ns=[4, 8, 16, 32], regimes=["group"],
+                  methods=UNIT_METHODS, sizes=None, out="E11_units.csv"),
+    "ablation": dict(datasets=["pendigits", "satimage", "covertype"], ns=[8], regimes=["random", "group"],
+                     methods=ABLATION_METHODS, sizes=None, out="E12_ablation.csv"),
+    "slack": dict(datasets=DATASETS, ns=[8], regimes=["group"], methods=[], sizes=None, out="E13_slack.csv"),
 }
 
 
@@ -51,26 +62,29 @@ def _bag_counts(bag, y, m, K):
     return np.bincount(bag * K + y, minlength=m * K).reshape(m, K).astype(np.int64)
 
 
-def _calibrate(methods, Pc, yc, cb, counts, seed):
-    """Threshold for every requested method on one calibration set."""
+def _calibrate(methods, Pc, yc, cb, counts, seed, unit=None):
+    """Threshold for every requested method on one calibration set (unit: unit id per calibration bag)."""
     est = {}
     if LABELLED & set(methods):
         est.update(labelled_reference(Pc, yc, cb, ALPHA, DELTA, seed=seed))
-    if SAMPLING & set(methods):
-        est.update(sampling_all(Pc, cb, counts, ALPHA, DELTA, seed=seed))
+    if ABLATION_EXTRA & set(methods):
+        est.update(sm_ablation(Pc, cb, counts, ALPHA, DELTA, seed=seed))
+    elif SAMPLING & set(methods):
+        est.update(sampling_all(Pc, cb, counts, ALPHA, DELTA, seed=seed, unit=unit))
     for name in methods:
         if name not in est:
             est[name] = float(METHOD_FUNCS[name](Pc, cb, counts, yc, ALPHA, DELTA))
     return {name: est[name] for name in methods}
 
 
-def _job(ds, regime, n, rep, methods, sizes):
+def _job(ds, regime, n, rep, methods, sizes, with_unit=False):
     t0 = time.perf_counter()
     K = int(ds["K"])
     rng = np.random.default_rng([rep, n, REGIMES.index(regime), zlib.crc32(ds["name"].encode())])
-    split = make_cal_test(regime, None, ds["y"], ds["P"], n, rng, Z=ds["Z"])
+    split = make_cal_test(regime, None, ds["y"], ds["P"], n, rng, Z=ds["Z"], return_unit=with_unit)
     ci, cb, ti, tb = split["cal_idx"], split["cal_bag"], split["test_idx"], split["test_bag"]
     m_cal, m_test = split["m_cal"], split["m_test"]
+    cu = split.get("cal_unit")
     Pc, yc = ds["P"][ci], ds["y"][ci]
     Pt, yt = ds["P"][ti], ds["y"][ti]
     counts_c = _bag_counts(cb, yc, m_cal, K)
@@ -84,9 +98,10 @@ def _job(ds, regime, n, rep, methods, sizes):
             sel = newid[cb] >= 0
             Ps, ys, bs = Pc[sel], yc[sel], newid[cb[sel]]
             counts_s = _bag_counts(bs, ys, mc, K)
+            us = None if cu is None else cu[keep]
         else:
-            Ps, ys, bs, counts_s = Pc, yc, cb, counts_c
-        lam = _calibrate(methods, Ps, ys, bs, counts_s, seed=rep)
+            Ps, ys, bs, counts_s, us = Pc, yc, cb, counts_c, cu
+        lam = _calibrate(methods, Ps, ys, bs, counts_s, seed=rep, unit=us)
         for name in methods:
             in_set = test_scores <= lam[name]
             rows.append(dict(
@@ -96,6 +111,36 @@ def _job(ds, regime, n, rep, methods, sizes):
                 size=float(in_set.sum(axis=1).mean()),
             ))
     return rows, time.perf_counter() - t0, (regime, n, m_test)
+
+
+def _slack_job(ds, rep, n=8):
+    """Unit-level slack of the replicate bound at the labelled split-conformal threshold (group regime)."""
+    K, y, P, Z = int(ds["K"]), ds["y"], ds["P"], ds["Z"]
+    rng = np.random.default_rng([rep, n, REGIMES.index("group"), zlib.crc32(ds["name"].encode())])
+    idx, bag, unit = form_bags("group", None, y, P, n, rng, Z=Z, return_unit=True)
+    lam = oracle(P, None, None, y, ALPHA)
+    inset = ((1.0 - P[idx]) <= lam).astype(float)
+    onehot = np.eye(K)[y[idx]]
+    ui = unit[bag]
+    U = int(unit.max()) + 1
+    sz = np.bincount(ui, minlength=U).astype(float)
+
+    def unit_mean(X):
+        out = np.zeros((U, K))
+        np.add.at(out, ui, X)
+        return out / np.maximum(sz, 1)[:, None]
+
+    g, p, rho = unit_mean(inset), unit_mean(onehot), unit_mean(onehot * inset)
+    w = (sz / sz.sum())[:, None]
+    mg, mp = (w * g).sum(0), (w * p).sum(0)
+    prod = np.sqrt((w * (g - mg) ** 2).sum(0) * (w * (p - mp) ** 2).sum(0))
+    cov = (w * (g - mg) * (p - mp)).sum(0)
+    return dict(dataset=ds["name"], rep=rep, n=n, lam=float(lam),
+                coverage=float((w * rho).sum()),
+                slack_per_n=float((prod - cov).sum()), bound_per_n=float(2 * prod.sum()),
+                corr_mean=float(cov.sum() / prod.sum()) if prod.sum() > 0 else np.nan,
+                unit_size=float(sz[sz > 0].mean()), n_units=int((sz > 0).sum()),
+                acc=float((P.argmax(1) == y).mean()))
 
 
 def main():
@@ -109,7 +154,7 @@ def main():
 
     cfg = EXPERIMENTS[args.exp]
     datasets = args.datasets or cfg["datasets"]
-    out = args.out or os.path.join(PROJECT_ROOT, "results", f"sampling_{args.exp}.csv")
+    out = args.out or os.path.join(PROJECT_ROOT, "results", cfg.get("out", f"sampling_{args.exp}.csv"))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
 
     prepared = {}
@@ -119,14 +164,25 @@ def main():
         prepared[name] = dict(name=name, y=d["y"], P=d["P"], K=int(d["K"]), Z=pool_embedding(d["X"]))
         print(f"[data] {name}: pool N={len(d['y'])} K={d['K']} ({time.perf_counter() - t0:.1f}s)", flush=True)
 
+    if args.exp == "slack":
+        t_start = time.perf_counter()
+        jobs = [(prepared[ds], rep) for ds in datasets for rep in range(args.reps)]
+        df = pd.DataFrame(Parallel(n_jobs=args.jobs)(delayed(_slack_job)(ds, rep) for ds, rep in jobs))
+        df.to_csv(out, index=False)
+        print(f"[slack] wrote {out} ({len(df)} rows) wall {time.perf_counter() - t_start:.1f}s", flush=True)
+        print(df.groupby("dataset")[["coverage", "slack_per_n", "bound_per_n", "corr_mean", "unit_size",
+                                     "acc"]].mean().round(3).to_string(), flush=True)
+        return
+
     tasks = [(prepared[ds], reg, n, rep)
              for ds in datasets for n in cfg["ns"] for reg in cfg["regimes"] for rep in range(args.reps)]
     print(f"[{args.exp}] {len(tasks)} tasks, reps={args.reps}, jobs={args.jobs}", flush=True)
 
     rows, done = [], 0
     t_start = time.perf_counter()
+    with_unit = args.exp == "units"
     results = Parallel(n_jobs=args.jobs, return_as="generator")(
-        delayed(_job)(ds, reg, n, rep, cfg["methods"], cfg["sizes"]) for (ds, reg, n, rep) in tasks
+        delayed(_job)(ds, reg, n, rep, cfg["methods"], cfg["sizes"], with_unit) for (ds, reg, n, rep) in tasks
     )
     for task_rows, secs, (regime, n, m_test) in results:
         rows.extend(task_rows)
