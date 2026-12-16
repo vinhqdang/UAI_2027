@@ -13,7 +13,7 @@ coverage stays at least 1 - alpha.
 import math
 
 import numpy as np
-from scipy.stats import norm
+from scipy.stats import norm, t as student_t
 
 from .methods import BagLayout
 from .worst_case import sets_to_masks, worst_best_counts
@@ -112,7 +112,34 @@ def _walk(lcb, thr):
     return i if lcb[i] >= thr else len(lcb) - 1
 
 
-def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None, envelope=True):
+def _var(V, f1, f2, cluster=None):
+    """Variance of the cross-fitted mean of the (L, mc) values V, one entry per grid index.
+
+    Fold-wise sample variances. With cluster (unit id per bag) the deviations of the bags of each
+    evaluation fold are summed within units and the cluster-robust sum of squares is used.
+    """
+    mc = V.shape[1]
+    if cluster is None:
+        return sum(te.sum() * V[:, te].var(1, ddof=1) for te in (f1, f2)) / mc ** 2
+    var = 0.0
+    for te in (f1, f2):
+        d = V[:, te] - V[:, te].mean(1, keepdims=True)
+        _, inv = np.unique(np.asarray(cluster)[te], return_inverse=True)
+        U = int(inv.max()) + 1
+        D = d @ np.eye(U)[inv]
+        var = var + U / (U - 1) * (D ** 2).sum(1)
+    return var / mc ** 2
+
+
+def _zq(p, f1, f2, unit=None):
+    """Upper quantile at level p: normal, or with unit folds Student t with df = units in the smaller fold - 1."""
+    if unit is None:
+        return norm.ppf(1.0 - p)
+    U = min(len(np.unique(unit[f1])), len(np.unique(unit[f2])))
+    return student_t.ppf(1.0 - p, U - 1)
+
+
+def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None, envelope=True, cluster=None):
     """Index of the chosen threshold on the grid (L-1 if no threshold meets the target).
 
     Wc, Hc : (L, mc) certificates of the mc calibration bags on the ascending grid; Hc may be None
@@ -122,7 +149,8 @@ def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None,
     Wc / Hc. For each evaluation fold the certificate (CS or Hall, at any index up to i) with the
     best training-fold score is used at grid index i; the lower bound mean - z * std / sqrt(mc) is
     then walked down from the largest threshold. With envelope=False the value at index i is
-    simply Wc[i] on the evaluation fold (no selection among indices).
+    simply Wc[i] on the evaluation fold (no selection among indices). cluster : optional unit id
+    per bag; the standard error is then cluster-robust (see _var).
     """
     L, mc = Wc.shape
     V = np.zeros((L, mc))
@@ -142,7 +170,7 @@ def select_index(Wc, Hc, f1, f2, alpha, z, use_cs=True, use_hall=True, Wtr=None,
             V[i, te] = src[0][src[1]][te]
 
     # standard error of the cross-fitted mean: fold-wise variances (fold means may differ)
-    var = sum(te.sum() * V[:, te].var(1, ddof=1) for te in (f1, f2)) / mc ** 2
+    var = _var(V, f1, f2, cluster)
     return _walk(V.mean(1) - z * np.sqrt(var), 1 - alpha)
 
 
@@ -186,10 +214,10 @@ def sm_ucb(probs_cal, bag_index, counts, y_cal=None, alpha=0.1, delta=0.1, seed=
     return float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)])
 
 
-def _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, z):
+def _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, z, cluster=None):
     """Smaller of the thresholds certified by the CS certificate and by the Hall certificate at slack z."""
-    i_cs = select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)
-    i_wc = select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False)
+    i_cs = select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr, cluster=cluster)
+    i_wc = select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False, cluster=cluster)
     return float(grid[min(i_cs, i_wc)])
 
 
@@ -259,42 +287,54 @@ def _unit_folds(unit, seed):
     return fu[inv], ~fu[inv]
 
 
-def _rc_index(Rc, ok, unit, alpha, z, seed):
-    """Replicate-certificate selection with unit folds; the last index if fewer than 4 units have two bags."""
+def _rc_index(Rc, ok, unit, alpha, z, seed, cluster=False):
+    """Replicate-certificate selection with unit folds; the last index if fewer than 4 units have two bags.
+
+    cluster=True uses the cluster-robust standard error (units as clusters)."""
     if len(np.unique(unit[ok])) < 4:
         return Rc.shape[0] - 1
     f1, f2 = _unit_folds(unit, seed)
-    return select_index(Rc[:, ok], None, f1[ok], f2[ok], alpha, z, use_hall=False, Wtr=None)
+    cl = unit[ok] if cluster else None
+    return select_index(Rc[:, ok], None, f1[ok], f2[ok], alpha, z, use_hall=False, Wtr=None, cluster=cl)
 
 
-def sampling_all(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0, unit=None):
+def sampling_all(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0, unit=None, new_units=False):
     """sm_crc, sm_ucb, ad_crc, ad_ucb, wc_crc and wc_ucb computed from one set of certificates.
 
     wc_* use the worst-case (Hall) certificate alone through the same selection procedure.
     With unit (unit id per calibration bag) also rc_ucb (replicate certificate alone) and
     ad3_ucb (smallest threshold of the CS, Hall and replicate selections at level delta / 3).
+    With new_units (unit required) the folds are random splits of the units, the standard errors
+    are cluster-robust over units and the slack quantiles are Student t with df the number of units
+    in the smaller fold minus one.
     """
     S, bag, counts, n, f1, f2 = _setup(P_cal, bag_cal, counts_cal, seed)
+    cl = None
+    if new_units:
+        unit = np.asarray(unit, dtype=np.int64)
+        f1, f2 = _unit_folds(unit, seed)
+        cl = unit
     grid = threshold_grid(S)
     Wc, Wtr, Hc = certificates(S, bag, counts, n, grid, f1, f2)
-    z = norm.ppf(1.0 - delta)
+    z = _zq(delta, f1, f2, cl)
+    z2 = _zq(delta / 2, f1, f2, cl)
     out = {
-        "sm_crc": float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False, Wtr=Wtr)]),
-        "sm_ucb": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr)]),
-        "ad_crc": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, 0.0),
-        "ad_ucb": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, norm.ppf(1.0 - delta / 2)),
-        "wc_crc": float(grid[select_index(Wc, Hc, f1, f2, alpha, 0.0, use_cs=False, use_hall=True)]),
-        "wc_ucb": float(grid[select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False, use_hall=True)]),
+        "sm_crc": float(grid[select_index(Wc, None, f1, f2, alpha, 0.0, use_hall=False, Wtr=Wtr, cluster=cl)]),
+        "sm_ucb": float(grid[select_index(Wc, None, f1, f2, alpha, z, use_hall=False, Wtr=Wtr, cluster=cl)]),
+        "ad_crc": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, 0.0, cl),
+        "ad_ucb": _adaptive(grid, Wc, Wtr, Hc, f1, f2, alpha, z2, cl),
+        "wc_crc": float(grid[select_index(Wc, Hc, f1, f2, alpha, 0.0, use_cs=False, use_hall=True, cluster=cl)]),
+        "wc_ucb": float(grid[select_index(Wc, Hc, f1, f2, alpha, z, use_cs=False, use_hall=True, cluster=cl)]),
     }
     if unit is not None:
         unit = np.asarray(unit, dtype=np.int64)
         Rc, ok = replicate_certificates(S, bag, counts, n, grid, unit)
-        z3 = norm.ppf(1.0 - delta / 3)
-        i_rc = _rc_index(Rc, ok, unit, alpha, z, seed)
-        i_cs = select_index(Wc, None, f1, f2, alpha, z3, use_hall=False, Wtr=Wtr)
-        i_wc = select_index(Wc, Hc, f1, f2, alpha, z3, use_cs=False)
+        z3 = _zq(delta / 3, f1, f2, cl)
+        i_rc = _rc_index(Rc, ok, unit, alpha, z, seed, cluster=new_units)
+        i_cs = select_index(Wc, None, f1, f2, alpha, z3, use_hall=False, Wtr=Wtr, cluster=cl)
+        i_wc = select_index(Wc, Hc, f1, f2, alpha, z3, use_cs=False, cluster=cl)
         out["rc_ucb"] = float(grid[i_rc])
-        out["ad3_ucb"] = float(grid[min(i_cs, i_wc, _rc_index(Rc, ok, unit, alpha, z3, seed))])
+        out["ad3_ucb"] = float(grid[min(i_cs, i_wc, _rc_index(Rc, ok, unit, alpha, z3, seed, cluster=new_units))])
     return out
 
 
@@ -317,22 +357,30 @@ def sm_ablation(P_cal, bag_cal, counts_cal, alpha, delta=0.1, seed=0):
     return out
 
 
-def labelled_reference(P_cal, y_cal, bag_cal, alpha, delta=0.1, seed=0):
-    """Same selection procedure with the true per-bag coverage (needs labels) as the certificate."""
+def labelled_reference(P_cal, y_cal, bag_cal, alpha, delta=0.1, seed=0, unit=None, new_units=False):
+    """Same selection procedure with the true per-bag coverage (needs labels) as the certificate.
+
+    With new_units (unit id per calibration bag required) the folds, standard errors and quantile
+    are those of sampling_all with new_units."""
     S = 1.0 - np.asarray(P_cal, dtype=float)
     y = np.asarray(y_cal, dtype=np.int64)
     bag = np.asarray(bag_cal, dtype=np.int64)
     m = int(bag.max()) + 1
     n = int(np.bincount(bag, minlength=m)[0])
-    f1, f2 = _folds(m, seed)
+    cl = None
+    if new_units:
+        cl = np.asarray(unit, dtype=np.int64)
+        f1, f2 = _unit_folds(cl, seed)
+    else:
+        f1, f2 = _folds(m, seed)
     grid = threshold_grid(S)
     Lc = np.empty((len(grid), m))
     rows = np.arange(len(y))
     for i, lam in enumerate(grid):
         covered = (S <= lam)[rows, y].astype(float)
         Lc[i] = np.bincount(bag, weights=covered, minlength=m) / n
-    z = norm.ppf(1.0 - delta)
+    z = _zq(delta, f1, f2, cl)
     return {
-        "lab_crc": float(grid[select_index(Lc, None, f1, f2, alpha, 0.0, use_hall=False)]),
-        "lab_ucb": float(grid[select_index(Lc, None, f1, f2, alpha, z, use_hall=False)]),
+        "lab_crc": float(grid[select_index(Lc, None, f1, f2, alpha, 0.0, use_hall=False, cluster=cl)]),
+        "lab_ucb": float(grid[select_index(Lc, None, f1, f2, alpha, z, use_hall=False, cluster=cl)]),
     }

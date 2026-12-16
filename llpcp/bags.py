@@ -15,14 +15,16 @@ def pool_embedding(X, max_dim=50, seed=0):
     return PCA(n_components=ncomp, random_state=seed).fit_transform(Z)
 
 
-def _group_bags(Z, n, rng, ng):
+def _group_bags(Z, n, rng, ng, labels=None):
     """Cluster the whole pool into ng groups, then fill bags of n within each group at random.
 
-    Returns (idx, bag, unit): unit gives the group (unit) id of each bag.
+    Given group labels replace the clustering. Returns (idx, bag, unit): unit gives the group
+    (unit) id of each bag.
     """
-    labels = MiniBatchKMeans(
-        n_clusters=ng, n_init=1, random_state=int(rng.integers(2**31 - 1))
-    ).fit_predict(Z)
+    if labels is None:
+        labels = MiniBatchKMeans(
+            n_clusters=ng, n_init=1, random_state=int(rng.integers(2**31 - 1))
+        ).fit_predict(Z)
     parts = []
     for g in range(ng):
         members = rng.permutation(np.flatnonzero(labels == g))
@@ -46,13 +48,14 @@ def _cluster_order(Z, n, rng):
     return np.lexsort((pc1, labels))
 
 
-def form_bags(regime, X, y, P, n, rng, Z=None, rho=None, ng=60, return_unit=False):
+def form_bags(regime, X, y, P, n, rng, Z=None, rho=None, ng=60, return_unit=False, groups=None):
     """Form bags of size n from the pool.
 
     X is the pool feature matrix (used by the cluster regime unless the embedding Z
     is supplied). Leftover items are dropped at random so that every bag has exactly
     n items. The group regime clusters the pool into ng groups and drops leftovers per
-    group. Returns (idx, bag): idx are pool indices of the kept items in bag order
+    group; with groups (unit id per pool item) the given groups are used instead of
+    clustering. Returns (idx, bag): idx are pool indices of the kept items in bag order
     and bag gives the bag id (0..nb-1) of each kept item. With return_unit (group regime
     only) a third array gives the group id of each bag.
     """
@@ -61,10 +64,16 @@ def form_bags(regime, X, y, P, n, rng, Z=None, rho=None, ng=60, return_unit=Fals
     K = int(P.shape[1])
     if return_unit and regime != "group":
         raise ValueError("return_unit is only defined for the group regime")
+    if groups is not None and regime != "group":
+        raise ValueError("groups are only used by the group regime")
     if regime == "group":
-        if Z is None:
-            Z = pool_embedding(X)
-        idx, bag, unit = _group_bags(Z, n, rng, ng)
+        if groups is None:
+            if Z is None:
+                Z = pool_embedding(X)
+            idx, bag, unit = _group_bags(Z, n, rng, ng)
+        else:
+            groups = np.asarray(groups, dtype=np.int64)
+            idx, bag, unit = _group_bags(None, n, rng, int(groups.max()) + 1, labels=groups)
         return (idx, bag, unit) if return_unit else (idx, bag)
     nb = N // n
     keep = np.sort(rng.permutation(N)[: nb * n])  # random drop of leftover items
@@ -108,17 +117,26 @@ def split_bags(nb, rng):
     return is_cal
 
 
-def make_cal_test(regime, X, y, P, n, rng, Z=None, rho=None, return_unit=False):
+def make_cal_test(regime, X, y, P, n, rng, Z=None, rho=None, return_unit=False, groups=None, split_units=False):
     """Form bags, split them into calibration and test, and relabel bag ids to 0..m-1.
 
     Returns dict with cal_idx, cal_bag, test_idx, test_bag, and the number of bags
     in each split (m_cal, m_test). With return_unit (group regime only) also cal_unit and
-    test_unit, the group id of each calibration and test bag.
+    test_unit, the group id of each calibration and test bag. With split_units (group regime)
+    whole units are split at random into two halves: the bags of the first half are the
+    calibration bags and the bags of the other units are the test bags.
     """
-    out = form_bags(regime, X, y, P, n, rng, Z=Z, rho=rho, return_unit=return_unit)
+    out = form_bags(regime, X, y, P, n, rng, Z=Z, rho=rho, return_unit=return_unit or split_units,
+                    groups=groups)
     idx, bag = out[0], out[1]
     nb = int(bag.max()) + 1 if len(bag) else 0
-    is_cal = split_bags(nb, rng)
+    if split_units:
+        unit = out[2]
+        ids = np.unique(unit)
+        cal_units = rng.permutation(ids)[: len(ids) // 2]
+        is_cal = np.isin(unit, cal_units)
+    else:
+        is_cal = split_bags(nb, rng)
     new_id = np.full(nb, -1, dtype=np.int64)
     cal_ids = np.flatnonzero(is_cal)
     test_ids = np.flatnonzero(~is_cal)
@@ -138,7 +156,7 @@ def make_cal_test(regime, X, y, P, n, rng, Z=None, rho=None, return_unit=False):
         "m_cal": len(cal_ids),
         "m_test": len(test_ids),
     }
-    if return_unit:
+    if return_unit or split_units:
         unit = out[2]
         res["cal_unit"] = unit[cal_ids]
         res["test_unit"] = unit[test_ids]

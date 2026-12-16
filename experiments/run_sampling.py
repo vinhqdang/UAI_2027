@@ -10,6 +10,7 @@ Examples
     python experiments/run_sampling.py --exp units --reps 10 --jobs 4
     python experiments/run_sampling.py --exp ablation --reps 10
     python experiments/run_sampling.py --exp slack --reps 10
+    python experiments/run_sampling.py --exp acs --reps 30 --jobs 4
 """
 
 import argparse
@@ -42,6 +43,7 @@ MSWEEP_METHODS = ["oracle", "lab_ucb", "sm_ucb", "ad_ucb", "wc_ucb", "pi_ucb", "
 MSWEEP_SIZES = [100, 200, 400, 800, 1600]
 UNIT_METHODS = ["oracle", "lab_ucb", "wc_ucb", "sm_ucb", "ad_ucb", "rc_ucb", "ad3_ucb", "mixreg"]
 ABLATION_METHODS = ["oracle", "lab_ucb", "sm_ucb", "sm_c0", "sm_c4", "sm_noenv", "sm_nocf"]
+ACS_METHODS = ["oracle", "lab_ucb", "mixreg", "wc_ucb", "sm_ucb", "ad_ucb", "rc_ucb", "ad3_ucb"]
 
 EXPERIMENTS = {
     "main": dict(datasets=DATASETS, ns=[8], regimes=REGIMES,
@@ -55,6 +57,8 @@ EXPERIMENTS = {
     "ablation": dict(datasets=["pendigits", "satimage", "covertype"], ns=[8], regimes=["random", "group"],
                      methods=ABLATION_METHODS, sizes=None, out="E12_ablation.csv"),
     "slack": dict(datasets=DATASETS, ns=[8], regimes=["group"], methods=[], sizes=None, out="E13_slack.csv"),
+    "acs": dict(datasets=["acsincome"], ns=[8, 32], regimes=["group"], methods=ACS_METHODS, sizes=None,
+                out="E14_acs.csv", protocols=["same", "new"], reps=30),
 }
 
 
@@ -62,26 +66,35 @@ def _bag_counts(bag, y, m, K):
     return np.bincount(bag * K + y, minlength=m * K).reshape(m, K).astype(np.int64)
 
 
-def _calibrate(methods, Pc, yc, cb, counts, seed, unit=None):
+def _calibrate(methods, Pc, yc, cb, counts, seed, unit=None, new_units=False):
     """Threshold for every requested method on one calibration set (unit: unit id per calibration bag)."""
     est = {}
     if LABELLED & set(methods):
-        est.update(labelled_reference(Pc, yc, cb, ALPHA, DELTA, seed=seed))
+        est.update(labelled_reference(Pc, yc, cb, ALPHA, DELTA, seed=seed, unit=unit, new_units=new_units))
     if ABLATION_EXTRA & set(methods):
         est.update(sm_ablation(Pc, cb, counts, ALPHA, DELTA, seed=seed))
     elif SAMPLING & set(methods):
-        est.update(sampling_all(Pc, cb, counts, ALPHA, DELTA, seed=seed, unit=unit))
+        est.update(sampling_all(Pc, cb, counts, ALPHA, DELTA, seed=seed, unit=unit, new_units=new_units))
     for name in methods:
         if name not in est:
             est[name] = float(METHOD_FUNCS[name](Pc, cb, counts, yc, ALPHA, DELTA))
     return {name: est[name] for name in methods}
 
 
-def _job(ds, regime, n, rep, methods, sizes, with_unit=False):
+def _job(ds, regime, n, rep, methods, sizes, with_unit=False, protocol=None):
+    """One task. protocol None: bags from the k-means groups. 'same' / 'new': bags from the given units
+    (ds["unit"]) with the units split across calibration and test ('new') or not ('same')."""
     t0 = time.perf_counter()
     K = int(ds["K"])
-    rng = np.random.default_rng([rep, n, REGIMES.index(regime), zlib.crc32(ds["name"].encode())])
-    split = make_cal_test(regime, None, ds["y"], ds["P"], n, rng, Z=ds["Z"], return_unit=with_unit)
+    new = protocol == "new"
+    if protocol is None:
+        rng = np.random.default_rng([rep, n, REGIMES.index(regime), zlib.crc32(ds["name"].encode())])
+        groups = None
+    else:
+        rng = np.random.default_rng([rep, n, 7 + int(new), zlib.crc32(ds["name"].encode())])
+        groups, with_unit = ds["unit"], True
+    split = make_cal_test(regime, None, ds["y"], ds["P"], n, rng, Z=ds["Z"], groups=groups,
+                          return_unit=with_unit, split_units=new)
     ci, cb, ti, tb = split["cal_idx"], split["cal_bag"], split["test_idx"], split["test_bag"]
     m_cal, m_test = split["m_cal"], split["m_test"]
     cu = split.get("cal_unit")
@@ -101,14 +114,15 @@ def _job(ds, regime, n, rep, methods, sizes, with_unit=False):
             us = None if cu is None else cu[keep]
         else:
             Ps, ys, bs, counts_s, us = Pc, yc, cb, counts_c, cu
-        lam = _calibrate(methods, Ps, ys, bs, counts_s, seed=rep, unit=us)
+        lam = _calibrate(methods, Ps, ys, bs, counts_s, seed=rep, unit=us, new_units=new)
+        extra = {} if protocol is None else dict(protocol=protocol)
         for name in methods:
             in_set = test_scores <= lam[name]
             rows.append(dict(
                 dataset=ds["name"], regime=regime, n=n, rep=rep, m_cal=mc, method=name,
                 lam=float(lam[name]),
                 coverage=float(in_set[np.arange(len(yt)), yt].mean()),
-                size=float(in_set.sum(axis=1).mean()),
+                size=float(in_set.sum(axis=1).mean()), **extra,
             ))
     return rows, time.perf_counter() - t0, (regime, n, m_test)
 
@@ -146,13 +160,14 @@ def _slack_job(ds, rep, n=8):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--exp", required=True, choices=sorted(EXPERIMENTS))
-    parser.add_argument("--reps", type=int, default=10)
-    parser.add_argument("--datasets", nargs="+", default=None, choices=DATASETS)
+    parser.add_argument("--reps", type=int, default=None)
+    parser.add_argument("--datasets", nargs="+", default=None, choices=sorted(set(DATASETS) | {"acsincome"}))
     parser.add_argument("--jobs", type=int, default=3)
     parser.add_argument("--out", default=None, help="output CSV path")
     args = parser.parse_args()
 
     cfg = EXPERIMENTS[args.exp]
+    reps = args.reps or cfg.get("reps", 10)
     datasets = args.datasets or cfg["datasets"]
     out = args.out or os.path.join(PROJECT_ROOT, "results", cfg.get("out", f"sampling_{args.exp}.csv"))
     os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
@@ -161,12 +176,13 @@ def main():
     for name in datasets:
         t0 = time.perf_counter()
         d = get_model_probs(name, seed=0)
-        prepared[name] = dict(name=name, y=d["y"], P=d["P"], K=int(d["K"]), Z=pool_embedding(d["X"]))
+        prepared[name] = dict(name=name, y=d["y"], P=d["P"], K=int(d["K"]), Z=pool_embedding(d["X"]),
+                              unit=d.get("unit"))
         print(f"[data] {name}: pool N={len(d['y'])} K={d['K']} ({time.perf_counter() - t0:.1f}s)", flush=True)
 
     if args.exp == "slack":
         t_start = time.perf_counter()
-        jobs = [(prepared[ds], rep) for ds in datasets for rep in range(args.reps)]
+        jobs = [(prepared[ds], rep) for ds in datasets for rep in range(reps)]
         df = pd.DataFrame(Parallel(n_jobs=args.jobs)(delayed(_slack_job)(ds, rep) for ds, rep in jobs))
         df.to_csv(out, index=False)
         print(f"[slack] wrote {out} ({len(df)} rows) wall {time.perf_counter() - t_start:.1f}s", flush=True)
@@ -174,28 +190,33 @@ def main():
                                      "acc"]].mean().round(3).to_string(), flush=True)
         return
 
-    tasks = [(prepared[ds], reg, n, rep)
-             for ds in datasets for n in cfg["ns"] for reg in cfg["regimes"] for rep in range(args.reps)]
-    print(f"[{args.exp}] {len(tasks)} tasks, reps={args.reps}, jobs={args.jobs}", flush=True)
+    protocols = cfg.get("protocols") or [None]
+    tasks = [(prepared[ds], reg, n, rep, proto)
+             for ds in datasets for n in cfg["ns"] for reg in cfg["regimes"] for proto in protocols
+             for rep in range(reps)]
+    print(f"[{args.exp}] {len(tasks)} tasks, reps={reps}, jobs={args.jobs}", flush=True)
 
     rows, done = [], 0
     t_start = time.perf_counter()
     with_unit = args.exp == "units"
     results = Parallel(n_jobs=args.jobs, return_as="generator")(
-        delayed(_job)(ds, reg, n, rep, cfg["methods"], cfg["sizes"], with_unit) for (ds, reg, n, rep) in tasks
+        delayed(_job)(ds, reg, n, rep, cfg["methods"], cfg["sizes"], with_unit, proto)
+        for (ds, reg, n, rep, proto) in tasks
     )
     for task_rows, secs, (regime, n, m_test) in results:
         rows.extend(task_rows)
         done += 1
         ds_name = task_rows[0]["dataset"]
-        print(f"[{args.exp}] {done}/{len(tasks)} {ds_name} n={n} {regime} rep={task_rows[0]['rep']} "
-              f"({secs:.1f}s, m_test={m_test})", flush=True)
+        proto = task_rows[0].get("protocol", "")
+        print(f"[{args.exp}] {done}/{len(tasks)} {ds_name} n={n} {regime} {proto} "
+              f"rep={task_rows[0]['rep']} ({secs:.1f}s, m_test={m_test})", flush=True)
         pd.DataFrame(rows).to_csv(out, index=False)
 
     df = pd.DataFrame(rows)
     df.to_csv(out, index=False)
     print(f"[{args.exp}] wrote {out} ({len(df)} rows) wall {time.perf_counter() - t_start:.1f}s", flush=True)
-    summary = df.groupby(["dataset", "n", "m_cal", "regime", "method"])[["coverage", "size"]].mean()
+    keys = ["dataset", "n", "m_cal", "regime"] + (["protocol"] if "protocol" in df else []) + ["method"]
+    summary = df.groupby(keys)[["coverage", "size"]].mean()
     print(summary.round(3).to_string(), flush=True)
 
 

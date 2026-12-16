@@ -604,6 +604,48 @@ def tab_units(df, path):
     open(path, "w").write("\n".join(lines) + "\n")
 
 
+ACS_TAB = ["lab_ucb", "mixreg", "wc_ucb", "ad_ucb", "rc_ucb", "ad3_ucb"]
+ACS_PROTO = [("same", "Same units"), ("new", "New units")]
+
+
+def tab_acs(df, path):
+    """Rows: protocol and bag size; per method coverage, size and violation rate; oracle size first."""
+    g = df.groupby(["protocol", "n", "method"]).agg(cov=("coverage", "mean"), size=("size", "mean"),
+                                                   viol=("coverage", _viol_pct)).reset_index()
+    M = ACS_TAB
+    lines = [r"\begin{tabular}{llr" + "rrr" * len(M) + "}", r"\toprule",
+             r" & & Oracle & " + " & ".join(r"\multicolumn{3}{c}{" + SAMP_NAME[m] + "}" for m in M) + r" \\",
+             "".join(r"\cmidrule(lr){%d-%d}" % (4 + 3 * i, 6 + 3 * i) for i in range(len(M))),
+             r"Protocol & $n$ & Size" + " & Cov. & Size & Viol." * len(M) + r" \\", r"\midrule"]
+    protos = [(p, lab) for p, lab in ACS_PROTO if not df[df.protocol == p].empty]
+    for k, (p, lab) in enumerate(protos):
+        ns = sorted(df[df.protocol == p].n.unique())
+        for j, n in enumerate(ns):
+            sub = g[(g.protocol == p) & (g.n == n)].set_index("method")
+            orc = float(sub.loc["oracle", "size"])
+            free = [float(sub.loc[m, "size"]) for m in M
+                    if m != "lab_ucb" and m in sub.index and float(sub.loc[m, "cov"]) >= TARGET]
+            best = min(free) if free else None
+            cells = []
+            for m in M:
+                if m not in sub.index:
+                    cells += ["--", "--", "--"]
+                    continue
+                c, s_ = float(sub.loc[m, "cov"]), float(sub.loc[m, "size"])
+                cs = f"{c:.3f}"
+                if c < TARGET:
+                    cs = r"\textcolor{red}{" + cs + "}"
+                ss = f"{s_:.2f}"
+                if m != "lab_ucb" and c >= TARGET and s_ == best:
+                    ss = r"\textbf{" + ss + "}"
+                cells += [cs, ss, str(sub.loc[m, "viol"])]
+            pn = (r"\multirow{%d}{*}{" % len(ns) + lab + "}") if j == 0 else ""
+            lines.append(pn + f" & {n} & {orc:.2f} & " + " & ".join(cells) + r" \\")
+        lines.append(r"\midrule" if k < len(protos) - 1 else r"\bottomrule")
+    lines.append(r"\end{tabular}")
+    open(path, "w").write("\n".join(lines) + "\n")
+
+
 def tab_ablation(df, path):
     df = df[df.n == 8]
     g = df.groupby(["dataset", "regime", "method"]).agg(
@@ -675,6 +717,7 @@ def sampling_main(argv=None):
     ap.add_argument("--units", default=os.path.join(RES, "E11_units.csv"), help="E11 unit-sampling CSV")
     ap.add_argument("--ablation", default=os.path.join(RES, "E12_ablation.csv"), help="E12 ablation CSV")
     ap.add_argument("--slack", default=os.path.join(RES, "E13_slack.csv"), help="E13 slack CSV")
+    ap.add_argument("--acs", default=os.path.join(RES, "E14_acs.csv"), help="E14 ACSIncome CSV")
     ap.add_argument("--outdir", default=None,
                     help="write tab_*.tex and fig_*.pdf here instead of paper/tables and paper/figures")
     args = ap.parse_args(argv)
@@ -709,6 +752,9 @@ def sampling_main(argv=None):
         tab_ablation(e12, os.path.join(tab_dir, "tab_ablation.tex"))
     if os.path.exists(args.slack):
         tab_slack(pd.read_csv(args.slack), os.path.join(tab_dir, "tab_slack.tex"))
+    e14 = _read_partial(args.acs)
+    if e14 is not None:
+        tab_acs(e14, os.path.join(tab_dir, "tab_acs.tex"))
 
 
 if __name__ == "__main__":

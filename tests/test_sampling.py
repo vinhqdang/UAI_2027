@@ -13,8 +13,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from llpcp.bags import form_bags, make_cal_test  # noqa: E402
 from llpcp.methods import BagLayout  # noqa: E402
 from llpcp.sampling import (  # noqa: E402
-    T_MAX, T_MIN, _unit_folds, certificates, cs_cert, cs_params, rc_values, sampling_all, select_index,
-    sm_ablation, threshold_grid,
+    T_MAX, T_MIN, _unit_folds, _var, certificates, cs_cert, cs_params, labelled_reference, rc_values,
+    sampling_all, select_index, sm_ablation, threshold_grid,
 )
 from llpcp.worst_case import sets_to_masks, worst_best_counts  # noqa: E402
 
@@ -262,3 +262,60 @@ def test_sampling_all_unit_keys_and_ablation_default():
     unit[:6] = [0, 0, 1, 1, 2, 2]
     few = sampling_all(P, bag, counts, 0.1, unit=unit)
     assert few["rc_ucb"] == 1.0001
+
+
+def test_cluster_variance_doubles_for_duplicated_bags():
+    rng = np.random.default_rng(12)
+    U, L = 20, 30
+    unit = np.repeat(np.arange(U), 2)
+    f1, f2 = _unit_folds(unit, 0)
+    base = rng.normal(size=(L, U))
+    V = np.repeat(base, 2, axis=1)  # the two bags of each unit are identical
+    plain = _var(V, f1, f2)
+    clustered = _var(V, f1, f2, unit)
+    ratio = clustered / plain
+    # per fold: (U_te / (U_te - 1)) * 4 sum_u d_u^2 against (n_te / (n_te - 1)) * 2 sum_u d_u^2, n_te = 2 U_te
+    assert np.allclose(ratio, 19 / 9), ratio[:3]
+    assert np.all(np.isfinite(clustered)) and np.all(clustered > 0)
+
+
+def test_form_bags_given_groups():
+    rng = np.random.default_rng(13)
+    N, K, n, U = 2000, 3, 4, 7
+    y = rng.integers(0, K, N)
+    P = rng.dirichlet(np.ones(K), N)
+    groups = rng.integers(0, U, N)
+    idx, bag, unit = form_bags("group", None, y, P, n, rng, groups=groups, return_unit=True)
+    assert len(np.unique(idx)) == len(idx) and np.all(np.bincount(bag) == n)
+    for b in np.unique(bag):
+        assert len(np.unique(groups[idx[bag == b]])) == 1
+        assert groups[idx[bag == b][0]] == unit[b]
+
+
+def test_make_cal_test_split_units_disjoint():
+    rng = np.random.default_rng(14)
+    N, K, n = 3000, 4, 5
+    y = rng.integers(0, K, N)
+    P = rng.dirichlet(np.ones(K), N)
+    groups = rng.integers(0, 12, N)
+    res = make_cal_test("group", None, y, P, n, rng, groups=groups, split_units=True)
+    cu, tu = set(res["cal_unit"]), set(res["test_unit"])
+    assert cu and tu and not cu & tu
+    assert len(res["cal_unit"]) == res["m_cal"] and len(res["test_unit"]) == res["m_test"]
+    assert set(res["cal_idx"]).isdisjoint(res["test_idx"])
+    assert np.all(np.bincount(res["cal_bag"]) == n) and np.all(np.bincount(res["test_bag"]) == n)
+
+
+def test_sampling_all_and_labelled_new_units_finite():
+    rng = np.random.default_rng(15)
+    N, K, n = 1600, 4, 4
+    P = rng.dirichlet(np.ones(K), N)
+    y = np.array([rng.choice(K, p=p) for p in P])
+    bag = np.repeat(np.arange(N // n), n)
+    counts = np.bincount(bag * K + y, minlength=(N // n) * K).reshape(-1, K)
+    unit = np.arange(N // n) // 5
+    out = sampling_all(P, bag, counts, 0.1, unit=unit, new_units=True)
+    assert set(out) == {"sm_crc", "sm_ucb", "ad_crc", "ad_ucb", "wc_crc", "wc_ucb", "rc_ucb", "ad3_ucb"}
+    assert all(np.isfinite(v) for v in out.values())
+    lab = labelled_reference(P, y, bag, 0.1, unit=unit, new_units=True)
+    assert set(lab) == {"lab_crc", "lab_ucb"} and all(np.isfinite(v) for v in lab.values())

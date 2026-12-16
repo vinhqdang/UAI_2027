@@ -16,7 +16,7 @@ selects conformal thresholds from the two.
 - `llpcp/evaluate.py`: one repetition of the protocol for all methods.
 - `llpcp/budget.py`: sensitivity-budget variant (PI-gamma) via Lagrangian duality over assignment problems.
 - `experiments/run_main.py`: experiments E1 (main), E2 (bag size), E3 (purity), E5 (alpha), E6 (weak models) (`--exp`).
-- `experiments/run_sampling.py`: E8 (main comparison), E9 (bag size), E10 (number of bags), E11 (replicated units), E12 (ablation), E13 (slack diagnostic) for the sampling certificates (`--exp main|nsweep|msweep|units|ablation|slack`).
+- `experiments/run_sampling.py`: E8 (main comparison), E9 (bag size), E10 (number of bags), E11 (replicated units), E12 (ablation), E13 (slack diagnostic), E14 (ACSIncome with states as units, same-unit and new-unit protocols) for the sampling certificates (`--exp main|nsweep|msweep|units|ablation|slack|acs`).
 - `experiments/run_budget.py`: E7, sensitivity budget sweep.
 - `experiments/run_leakage.py`: label-leakage analysis of bag regimes.
 - `experiments/run_slack.py`: worst-case slack versus bag impurity at a fixed threshold.
@@ -54,6 +54,7 @@ python experiments/run_sampling.py --exp msweep --reps 10 --out results/E10_samp
 python experiments/run_sampling.py --exp units --reps 30
 python experiments/run_sampling.py --exp ablation --reps 30
 python experiments/run_sampling.py --exp slack --reps 10
+python experiments/run_sampling.py --exp acs --reps 30
 
 # Figures and tables
 python experiments/paper_figures.py
